@@ -69,7 +69,7 @@
         ]
       },
       {
-        "source": "/index.html",
+        "regex": "^(/[^.]*|.*\\.html)$",
         "headers": [
           {
             "key": "Cache-Control",
