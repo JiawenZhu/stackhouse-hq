@@ -28,6 +28,8 @@ export class RuntimeBridge {
   private tailer: AntigravityTranscriptTailer;
   private activeTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
   private running = new Map<string, RunningHandoff>();
+  /** Agents with a simulated (demo) hand-off in progress: busy, just like a real run. */
+  private simulating = new Set<string>();
   private queues = new Map<string, QueuedTask[]>();
 
   constructor(
@@ -54,6 +56,7 @@ export class RuntimeBridge {
     this.activeTimers.clear();
     for (const run of this.running.values()) run.stop();
     this.running.clear();
+    this.simulating.clear();
   }
 
   async detectRuntimes(): Promise<RuntimeStatusInfo[]> {
@@ -111,7 +114,10 @@ export class RuntimeBridge {
     const runtime = runtimeOverride ?? agent.runtime;
     const track = opts.track !== false;
 
-    if (track && this.running.has(agent.id)) {
+    const busy = this.running.has(agent.id) || this.simulating.has(agent.id);
+    // The demo's ambient activity never interrupts a hand-off someone is waiting on.
+    if (!track && busy) return;
+    if (track && busy) {
       const queue = this.queues.get(agent.id) ?? [];
       queue.push({ title: taskTitle, prompt: taskPrompt, runtime });
       this.queues.set(agent.id, queue);
@@ -257,6 +263,7 @@ export class RuntimeBridge {
     const existing = this.activeTimers.get(agent.id) ?? [];
     for (const t of existing) clearTimeout(t);
     const label = RUNTIME_LABEL[runtime];
+    if (track) this.simulating.add(agent.id);
     const steps: Array<{ delayMs: number; tool: string; detail: string }> = [
       { delayMs: 2200, tool: 'read', detail: `Reading ${agent.repo.name}'s notes and recent commits` },
       { delayMs: 5200, tool: 'edit_file', detail: `Editing files for "${taskTitle}"` },
@@ -271,6 +278,7 @@ export class RuntimeBridge {
     timers.push(
       setTimeout(() => {
         this.activeTimers.delete(agent.id);
+        this.simulating.delete(agent.id);
         if (!track) {
           this.emit(agent, runtime, 'task_completed', 'idle', `Completed "${taskTitle}"`, 'dance');
           return;

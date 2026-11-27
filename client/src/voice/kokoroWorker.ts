@@ -4,7 +4,13 @@
  * Runs off the main thread so the 60 FPS 3D cutaway tower never stutters.
  * Uses fp32 on WebGPU (~330 MB, cached in Cache Storage) or q8 on WASM.
  */
+import { env } from '@huggingface/transformers';
 import { KokoroTTS } from 'kokoro-js';
+import { voiceModelCache } from './modelStore';
+
+// Keep the model on disk (OPFS) so it downloads once per browser; Cache Storage drops a file this big.
+env.useCustomCache = true;
+env.customCache = voiceModelCache;
 
 export type KokoroDtype = 'fp32' | 'q8';
 

@@ -6,6 +6,7 @@
  * - `system`: Browser `speechSynthesis` immediate zero-latency fallback so agents are never silent.
  */
 
+import { hasStored } from './modelStore';
 import { findVoice } from './voiceCatalog';
 
 export { unlockAudio } from './unlockAudio';
@@ -230,6 +231,7 @@ class KokoroEngine {
   }
 
   async cachedModel(): Promise<'fp32' | null> {
+    if (await hasStored('model.onnx')) return 'fp32';
     try {
       if (typeof caches === 'undefined') return null;
       const keys = (await (await caches.open('transformers-cache')).keys()).map((request) => request.url);

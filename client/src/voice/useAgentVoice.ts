@@ -169,8 +169,14 @@ export function useAgentVoice(
   }, [open, voiceMode, naturalState, loadNatural]);
 
   // Start the conversation once a voice is chosen and usable; tear it down when the agent changes or the panel closes.
+  // Once a chat has begun it stays up through voice changes: picking the natural voice mid-chat keeps the computer
+  // voice talking until it has loaded, then swaps it in (below), instead of restarting the conversation.
   const canStart = voiceMode === 'computer' || (voiceMode === 'natural' && naturalReady);
-  const startToken = agent && canStart ? agent.id : null;
+  const [liveAgentId, setLiveAgentId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) setLiveAgentId(null);
+  }, [open]);
+  const startToken = agent && (canStart || liveAgentId === agent.id) ? agent.id : null;
   useEffect(() => {
     const current = agentRef.current;
     if (!startToken || !current) {
@@ -284,6 +290,7 @@ export function useAgentVoice(
     );
 
     loopRef.current = loop;
+    setLiveAgentId(current.id);
     loop.setSpeakOutput(speakReplies);
     void loop.start({ speakOpening: true, handsFree: false });
 
@@ -324,6 +331,13 @@ export function useAgentVoice(
     const current = agentRef.current;
     if (current) loopRef.current?.setSpeaker(speakerFor(nextVoiceId, current));
   }, []);
+
+  // The natural voice finished loading during a chat that asked for it: swap it in for the computer voice.
+  useEffect(() => {
+    const current = agentRef.current;
+    if (naturalState !== 'ready' || voiceMode !== 'natural' || !current || !loopRef.current || voiceId !== 'system') return;
+    switchVoice(naturalVoiceIdFor(current, pocketAvailable));
+  }, [naturalState, voiceMode, voiceId, pocketAvailable, switchVoice]);
 
   /** The visitor's pick in the voice chooser (or the switch offered once the natural voice finishes loading). */
   const chooseVoiceMode = useCallback(

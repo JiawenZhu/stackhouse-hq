@@ -323,8 +323,14 @@ export class RepoVoiceLoop {
     this.history.push({ role: 'model', text: clean });
     this.cb.onAiText(clean, true, null);
     if (!this.speakOutput) return;
+    // The echo canceller compares what the mic hears with these: without them, the microphone picking up this
+    // announcement would count as the person interrupting, and the agent would answer its own summary.
+    const spoken = stripSpeakerLabels(clean).replace(/[*_#`]/g, '');
+    this.saying = spoken;
+    this.replyText = spoken;
+    this.bargeStreak = 0;
     void this.speaker
-      .say(stripSpeakerLabels(clean).replace(/[*_#`]/g, ''), () => {
+      .say(spoken, () => {
         if (this.stopped) return;
         this.speaking = true;
         this.cb.onState('speaking');

@@ -133,6 +133,30 @@ describe('RuntimeBridge hand-offs (demo)', () => {
     bridge.stop();
   });
 
+  it('queues a follow-up sent during a demo run instead of replacing it', async () => {
+    vi.useFakeTimers();
+    const { agents } = assignReposToTower(buildDemoRepos().slice(0, 2));
+    const agent = agents[0];
+    const ended: AgentHandoff[] = [];
+    const bridge = new RuntimeBridge(true, () => agents, () => undefined, (_a, h) => ended.push({ ...h }));
+
+    await bridge.dispatchTask(agent, 'First', 'First', 'claude');
+    await bridge.dispatchTask(agent, 'Second', 'Second', 'claude');
+    expect(agent.handoff).toMatchObject({ title: 'First', status: 'running', queued: 1 });
+
+    // Ambient demo activity leaves the running hand-off alone.
+    await bridge.dispatchTask(agent, 'Ambient', 'Ambient', undefined, { track: false });
+    expect(agent.handoff?.title).toBe('First');
+
+    vi.advanceTimersByTime(12_300);
+    expect(ended.map((h) => h.title)).toEqual(['First']);
+    expect(agent.handoff).toMatchObject({ title: 'Second', status: 'running', seq: 2 });
+
+    vi.advanceTimersByTime(12_300);
+    expect(ended.map((h) => h.title)).toEqual(['First', 'Second']);
+    bridge.stop();
+  });
+
   it("doesn't turn the demo's ambient activity into a hand-off", async () => {
     vi.useFakeTimers();
     const { agents } = assignReposToTower(buildDemoRepos().slice(0, 2));
