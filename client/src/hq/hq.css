@@ -591,6 +591,51 @@ body,
 .sh-ci.is-passing { color: var(--st-working); font-weight: 700; }
 .sh-ci.is-failing { color: var(--bad); font-weight: 700; }
 
+/* The hand-off to a coding CLI: a strip with a status mark, like a lift's "in use" light. */
+.sh-handoff {
+  display: grid;
+  grid-template-columns: 4px 1fr;
+  gap: 12px;
+  padding: 10px 12px 10px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--paper-raised);
+}
+.sh-handoff-mark { border-radius: 2px; background: var(--ink-faint); }
+.sh-handoff.is-running .sh-handoff-mark { background: var(--signal); animation: sh-pulse 1.4s ease-in-out infinite; }
+.sh-handoff.is-done .sh-handoff-mark { background: var(--st-working); }
+.sh-handoff.is-failed .sh-handoff-mark { background: var(--bad); }
+.sh-handoff.is-saved .sh-handoff-mark { background: var(--st-thinking); }
+.sh-handoff-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sh-handoff-body p { margin: 0; }
+.sh-handoff-title { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.sh-handoff-demo {
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--paper-well);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.sh-handoff-task {
+  color: var(--ink);
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sh-handoff-step { color: var(--ink-soft); font-size: 13px; line-height: 1.4; }
+.sh-handoff-step span { color: var(--ink-faint); }
+.sh-handoff-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
 .sh-voice .sh-tabs { margin-top: -2px; }
 
 /* conversation */
@@ -875,7 +920,8 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sh-voice { animation: none; }
+  .sh-voice,
+  .sh-handoff.is-running .sh-handoff-mark { animation: none; }
   .sh-spin,
   .sh-stage.is-listening .sh-status .sh-dot { animation: none; }
   .sh-thread { scroll-behavior: auto; }

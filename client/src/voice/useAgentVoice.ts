@@ -40,6 +40,13 @@ export type NaturalVoiceState = 'idle' | 'downloading' | 'preparing' | 'ready' |
 
 const MODE_KEY = 'stackhouse.voiceMode';
 
+const RUNTIME_LABEL: Record<RepoAgent['runtime'], string> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  antigravity: 'Antigravity',
+  ollama: 'Ollama',
+};
+
 function readSavedMode(): VoiceMode | null {
   try {
     const v = localStorage.getItem(MODE_KEY);
@@ -181,7 +188,7 @@ export function useAgentVoice(
     const firstVoice = voiceMode === 'natural' ? naturalVoiceIdFor(current, pocketAvailable) : 'system';
     setVoiceId(firstVoice);
 
-    const brain = createRepoAgentBrain(current);
+    const brain = createRepoAgentBrain(current, () => agentRef.current ?? current);
     void brain.warm().then((src) => {
       if (agentIdRef.current === current.id) setActiveBrainSource(src);
     });
@@ -194,7 +201,7 @@ export function useAgentVoice(
       firstIssue
         ? `${current.repo.openIssues.length} issue${current.repo.openIssues.length === 1 ? ' is' : 's are'} still open, starting with number ${firstIssue.number}, ${firstIssue.title}.`
         : 'Every tracked issue is fixed right now.',
-      `Tell me what you'd like changed and I'll write it down for ${current.runtime}.`,
+      `Tell me what you'd like changed. I'll write it down, and when you say go, I'll pass it to ${RUNTIME_LABEL[current.runtime]} and tell you what it did.`,
     ]
       .filter(Boolean)
       .join(' ');
@@ -256,7 +263,7 @@ export function useAgentVoice(
             {
               id: nextId(),
               role: 'system',
-              text: `Handed to ${current.runtime}: ${dispatch.taskTitle}`,
+              text: `Handed off: ${dispatch.taskTitle}`,
               isFinal: true,
               at: Date.now(),
             },
@@ -287,6 +294,27 @@ export function useAgentVoice(
     // Only a new agent (or the first usable voice) restarts the conversation; later voice changes swap the speaker.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startToken]);
+
+  // Speak each hand-off result once, when it arrives during this chat (not ones that ended before it opened).
+  const handoff = agent?.handoff ?? null;
+  const announcedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!startToken) return;
+    const h = agentRef.current?.handoff;
+    announcedRef.current = h && h.status !== 'running' ? `${agentRef.current?.id}:${h.seq}` : null;
+  }, [startToken]);
+  useEffect(() => {
+    if (!handoff || !agent || !loopRef.current || handoff.status === 'running') return;
+    const key = `${agent.id}:${handoff.seq}`;
+    if (announcedRef.current === key) return;
+    announcedRef.current = key;
+    const who = RUNTIME_LABEL[handoff.runtime];
+    const head =
+      handoff.status === 'done' ? `${who} finished.` : handoff.status === 'failed' ? `${who} stopped before finishing.` : '';
+    const pr = handoff.prUrl ? `\n\n[Open the pull request](${handoff.prUrl})` : '';
+    loopRef.current.announce(`${head} ${handoff.summary ?? ''}`.trim() + pr);
+    notesUpdatedRef.current?.();
+  }, [handoff, agent]);
 
   const readViseme = useCallback((): VisemeFrame => loopRef.current?.outputViseme() ?? ZERO_VISEME, []);
 

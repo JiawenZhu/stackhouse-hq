@@ -313,6 +313,31 @@ export class RepoVoiceLoop {
     else this.cb.onState('idle');
   }
 
+  /**
+   * Says something the agent didn't generate in reply to you, such as a coding CLI's result. It joins the
+   * conversation history (so a follow-up question can refer to it) and is spoken unless replies are muted.
+   */
+  announce(text: string) {
+    const clean = text.trim();
+    if (!clean || this.stopped) return;
+    this.history.push({ role: 'model', text: clean });
+    this.cb.onAiText(clean, true, null);
+    if (!this.speakOutput) return;
+    void this.speaker
+      .say(stripSpeakerLabels(clean).replace(/[*_#`]/g, ''), () => {
+        if (this.stopped) return;
+        this.speaking = true;
+        this.cb.onState('speaking');
+      })
+      .then(() => {
+        if (this.stopped) return;
+        this.speaking = false;
+        this.lastSpokenText = clean;
+        this.lastSpokenAt = performance.now();
+        if (!this.responding) this.cb.onState(this.handsFree ? 'listening' : 'idle');
+      });
+  }
+
   submitText(text: string) {
     const clean = text.trim();
     if (!clean || this.stopped) return;

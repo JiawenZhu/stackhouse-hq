@@ -18,7 +18,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { RepoAgent, RuntimeKind, VoiceBackendStatus, VoiceTaskDispatch } from '../../../shared/hqTypes';
+import type { AgentHandoff, RepoAgent, RuntimeKind, VoiceBackendStatus, VoiceTaskDispatch } from '../../../shared/hqTypes';
 import type { HybridInferenceMode } from '../../../shared/firebaseSchema';
 import { syncMarkdownDocToFirestore } from '../firebase/hybridAiService';
 import { ExpressivePortrait } from '../hq/avatars/ExpressivePortrait';
@@ -113,6 +113,45 @@ function LiveWaveform({
         />
       ))}
     </div>
+  );
+}
+
+/** Where the latest hand-off to a coding CLI stands; its result is also spoken in the conversation. */
+function HandoffCard({ h }: { h: AgentHandoff }) {
+  const who = runtimeLabel(h.runtime);
+  const since = new Date(h.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const title =
+    h.status === 'running'
+      ? `${who} is working`
+      : h.status === 'done'
+        ? `${who} finished`
+        : h.status === 'failed'
+          ? `${who} stopped`
+          : `Saved for ${who}`;
+  return (
+    <section className={`sh-handoff is-${h.status}`} aria-live="polite" aria-label="Hand-off">
+      <span className="sh-handoff-mark" aria-hidden="true" />
+      <div className="sh-handoff-body">
+        <p className="sh-handoff-title">
+          <strong>{title}</strong>
+          {h.simulated && <span className="sh-handoff-demo">demo</span>}
+        </p>
+        <p className="sh-handoff-task">{h.title}</p>
+        {h.status === 'running' ? (
+          <p className="sh-handoff-step">
+            {h.step} <span>since {since}</span>
+            {h.queued > 0 && <span>, {plural(h.queued, 'follow-up')} waiting</span>}
+          </p>
+        ) : h.status === 'saved' ? (
+          <p className="sh-handoff-step">It’s in the repo’s notes, so the next {who} session picks it up.</p>
+        ) : h.prUrl ? (
+          <a className="sh-handoff-link" href={h.prUrl} target="_blank" rel="noreferrer">
+            Open the pull request
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -258,7 +297,10 @@ export function AgentVoiceModal({
     agent,
     voiceStatus.pocketTtsAvailable,
     async (agentId, dispatch) => {
-      await onDispatchTask(agentId, dispatch, selectedRuntime);
+      // Naming a CLI ("ask Codex to…") picks it for this hand-off and the ones after.
+      const runtime = dispatch.runtime ?? selectedRuntime;
+      if (dispatch.runtime) setSelectedRuntime(dispatch.runtime);
+      await onDispatchTask(agentId, dispatch, runtime);
       void fetchNotes(agentId);
     },
     () => {
@@ -421,6 +463,8 @@ export function AgentVoiceModal({
         <code>{agent.repo.activeBranch}</code>, {plural(openIssues, 'open issue')}, {plural(openPrs, 'open PR')},{' '}
         <span className={`sh-ci is-${agent.repo.ciStatus}`}>{CI_WORDS[agent.repo.ciStatus]}</span>
       </p>
+
+      {agent.handoff && <HandoffCard h={agent.handoff} />}
 
       <nav className="sh-tabs" aria-label="Conversation and notes">
         <button type="button" aria-pressed={activeTab === 'chat'} onClick={() => setActiveTab('chat')}>
