@@ -2,6 +2,13 @@ node_modules
 dist
 dist-server
 .env
+.env.*
+!.env.example
 *.log
 playwright-report
 test-results
+.swarm-home
+.swarm-home-*
+.firebase
+firebase-debug*.log
+firestore-debug*.log

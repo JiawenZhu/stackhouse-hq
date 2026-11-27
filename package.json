@@ -1,26 +1,27 @@
 {
-  "name": "cubefarm",
-  "version": "0.3.20",
-  "description": "A cartoon 3D office where a team of AI coding agents works through your GitHub issues.",
+  "name": "stackhouse-hq",
+  "version": "1.0.0",
+  "description": "Realistic 3D Multi-Floor GitHub Agent Headquarters powered by Firebase AI Logic Hybrid Inference (Gemini Nano on-device + Cloud Gemini fallback), Cloud Firestore, and WebGPU open-source voice.",
   "keywords": [
+    "firebase",
+    "firebase-ai-logic",
+    "hybrid-ai",
+    "gemini-nano",
+    "firestore",
+    "threejs",
+    "coding-agents",
     "claude-code",
     "codex",
-    "opencode",
-    "claude-agent-sdk",
-    "ai-agents",
-    "coding-agents",
-    "github-issues",
-    "automation",
-    "threejs"
+    "antigravity"
   ],
-  "homepage": "https://github.com/leonvanzyl/cubefarm#readme",
-  "bugs": "https://github.com/leonvanzyl/cubefarm/issues",
+  "homepage": "https://stackhouse-hybrid-2026.web.app",
+  "bugs": "https://github.com/JiawenZhu/stackhouse-hq/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leonvanzyl/cubefarm.git"
+    "url": "git+https://github.com/JiawenZhu/stackhouse-hq.git"
   },
   "license": "MIT",
-  "author": "Leon van Zyl",
+  "author": "Evan (Jiawen) Zhu (built upon cubefarm by Leon van Zyl)",
   "type": "module",
   "bin": {
     "cubefarm": "bin/cubefarm.js"
@@ -55,6 +56,10 @@
     "@xterm/addon-serialize": "^0.14.0",
     "@xterm/headless": "^6.0.0",
     "express": "^5.2.1",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
+    "kokoro-js": "^1.2.1",
+    "lucide-react": "^1.81.0",
     "ws": "^8.22.0",
     "zod": "^4.0.0"
   },

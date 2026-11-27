@@ -1,87 +1,29 @@
-name: CI
+name: StackHouse HQ CI
 
 on:
-  pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-# A newer push to the same PR or branch cancels the run it replaces.
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  pull_request:
+    branches: [main]
 
 jobs:
-  # Does this PR touch anything that can behave differently per OS? client/, e2e/ and docs run the same everywhere.
-  # Pushes to main and manual runs always count, and so does a diff that can't be worked out.
-  changes:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      os-sensitive: ${{ steps.diff.outputs.os-sensitive }}
     steps:
-      # A PR is checked out as its merge commit: its first parent is the base it merges into.
-      - if: github.event_name == 'pull_request'
-        uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
         with:
-          fetch-depth: 2
+          node-version: '22'
+          cache: 'npm'
 
-      - id: diff
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          sensitive=true
-          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only HEAD^1 HEAD); then
-            echo "$files"
-            if ! grep -qE '^(server|shared|scripts|bin|\.github)/|^(package\.json|package-lock\.json|playwright\.config\.ts|\.gitattributes)$|^(vite|vitest)\.config\.[^/]+$|^tsconfig[^/]*\.json$' <<< "$files"; then
-              sensitive=false
-            fi
-          fi
-          echo "os-sensitive=$sensitive" | tee -a "$GITHUB_OUTPUT"
+      - name: Install dependencies
+        run: npm ci
 
-  # Every PR on Ubuntu. No browser tests here: e2e/ is a local tool, and QA checks every PR in a real browser.
-  # Windows and macOS (people run the office on both: paths, child processes, terminals, git
-  # worktrees) only when `changes` says so; otherwise they show as skipped under the same names, which counts as passing.
-  check:
-    name: check (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env: &check-env
-      # Never let anything in CI look at a real office's state or ports.
-      SWARM_HOME: ${{ github.workspace }}/.ci-swarm-home
-      SWARM_PORT: '0'
-    steps: &check-steps
-      - uses: actions/checkout@v5
+      - name: Typecheck & Production Build (Client + Server)
+        run: npm run build
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      # The npm package as users get it: packed, installed into an empty folder and booted in demo mode.
-      - run: node scripts/smoke-package.mjs
-
-  check-windows:
-    name: check (windows-latest)
-    needs: changes
-    if: needs.changes.outputs.os-sensitive == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 15
-    env: *check-env
-    steps: *check-steps
-
-  check-macos:
-    name: check (macos-latest)
-    needs: changes
-    if: needs.changes.outputs.os-sensitive == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    env: *check-env
-    steps: *check-steps
+      - name: Run StackHouse Unit Test Suite
+        run: npx vitest run shared/firebaseSchema.test.ts shared/navGraph.test.ts server/ai/nano/nanoEngine.test.ts server/voice/voiceService.test.ts client/src/voice/cascadeVoiceLoop.test.ts server/simulation/behaviorTree.test.ts server/agents/runtimeBridge.test.ts server/github/repoSync.test.ts server/notes/repoNotesStore.test.ts

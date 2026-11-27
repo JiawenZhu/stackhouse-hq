@@ -3,16 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { FLOOR_SEATS } from '../shared/types.ts';
 
-export const PORT = Number(process.env.SWARM_PORT ?? 4317);
+export const PORT = Number(process.env.SWARM_PORT ?? (process.env.K_SERVICE ? process.env.PORT : undefined) ?? 4317);
 // The office can start agents that run commands on this machine, so it listens on loopback unless the manager asks for
-// another address (`npx cubefarm --host 0.0.0.0`, or SWARM_HOST): reachable from the network, with no sign-in.
-export const HOST = process.env.SWARM_HOST?.trim().replace(/^\[|\]$/g, '') || '127.0.0.1';
+// another address (`npx cubefarm --host 0.0.0.0`, or SWARM_HOST), or when running inside Cloud Run (`K_SERVICE`).
+export const HOST =
+  process.env.SWARM_HOST?.trim().replace(/^\[|\]$/g, '') || (process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1');
 // package.json sits one folder up both from server/ and from the published dist-server/.
 export const VERSION: string = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'package.json'), 'utf8')).version;
 
 // Everything the swarm writes lives outside this project so that agents working in
 // cloned repos never pick up this project's CLAUDE.md or settings by walking up the tree.
-export const HOME_DIR = process.env.SWARM_HOME ?? path.join(os.homedir(), '.cubefarm');
+export const HOME_DIR =
+  process.env.SWARM_HOME ?? (process.env.K_SERVICE ? '/tmp/swarm-home' : path.join(os.homedir(), '.cubefarm'));
 export const WORKSPACE_ROOT = path.join(HOME_DIR, 'workspaces');
 export const DEMO = process.argv.includes('--demo') || process.env.SWARM_DEMO === '1' || process.env.SWARM_DEMO === 'true';
 
