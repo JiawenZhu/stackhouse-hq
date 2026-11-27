@@ -1,9 +1,8 @@
 // Top-level StackHouse 3D Multi-Floor GitHub Agent Headquarters application shell.
 
-import { Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { AgentVoiceModal } from '../components/AgentVoiceModal';
 import { RiggedAvatar } from './avatars/RiggedAvatar';
 import { TowerHud } from './hud/TowerHud';
 import { useHqStore } from './hqStore';
@@ -12,6 +11,11 @@ import { FloorFacilities } from './scene/FloorFacilities';
 import { TowerCameraRig } from './scene/TowerCameraRig';
 import { TowerStructure } from './scene/TowerStructure';
 import './hq.css';
+
+// The voice chat (Kokoro TTS, speech recognition, Firebase AI Logic, the big portrait) loads only when someone opens
+// an agent, so first paint never downloads Firebase or the voice stack. Warmed in idle time after the tower shows.
+const loadVoiceModal = () => import('../components/AgentVoiceModal');
+const AgentVoiceModal = lazy(() => loadVoiceModal().then((m) => ({ default: m.AgentVoiceModal })));
 
 /** Lightweight 60 FPS telemetry probe exposing draw calls, triangles, and rolling FPS on window.__stackhouseStats. */
 function PerfTelemetry() {
@@ -56,6 +60,12 @@ export function StackHouseApp() {
   const celebrateAgent = useHqStore((s) => s.celebrateAgent);
 
   useEffect(() => connect(), [connect]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 2000));
+    idle(() => void loadVoiceModal().catch(() => undefined));
+  }, [loaded]);
 
   // Press Escape to close the Click-to-Talk Big Avatar modal
   useEffect(() => {
@@ -117,13 +127,17 @@ export function StackHouseApp() {
 
       <TowerHud />
 
-      <AgentVoiceModal
-        agent={selectedAgent}
-        voiceStatus={voiceStatus}
-        onClose={() => selectAgent(null)}
-        onDispatchTask={dispatchTask}
-        onCelebrate={celebrateAgent}
-      />
+      {selectedAgent && (
+        <Suspense fallback={<div className="sh-loading-banner">Opening voice chat…</div>}>
+          <AgentVoiceModal
+            agent={selectedAgent}
+            voiceStatus={voiceStatus}
+            onClose={() => selectAgent(null)}
+            onDispatchTask={dispatchTask}
+            onCelebrate={celebrateAgent}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

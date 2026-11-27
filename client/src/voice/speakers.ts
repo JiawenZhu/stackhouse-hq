@@ -8,6 +8,8 @@
 
 import { findVoice } from './voiceCatalog';
 
+export { unlockAudio } from './unlockAudio';
+
 export interface VisemeFrame {
   /** Overall normalized RMS loudness (0..1). */
   level: number;
@@ -270,7 +272,8 @@ export async function evictStaleKokoroWeights(): Promise<void> {
 }
 
 const FULL_MODEL_MIN_FREE_BYTES = 400 * 1024 * 1024;
-const hasWebGpu = () => typeof navigator !== 'undefined' && 'gpu' in navigator && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+/** Whether this browser can run the natural (Kokoro) voice. */
+export const hasWebGpu = () => typeof navigator !== 'undefined' && 'gpu' in navigator && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
 
 export async function voiceModelPlan(
   inCache: 'fp32' | null = null,
@@ -524,32 +527,6 @@ export function createSpeaker(voiceId: string): Speaker {
   if (option.provider === 'pocket') return new PocketSpeaker(option.voice, option.gender);
   if (option.provider === 'kokoro') return new NaturalWhenReadySpeaker(option.voice, option.gender);
   return new SystemSpeaker(option.gender);
-}
-
-export function unlockAudio() {
-  try {
-    if (typeof speechSynthesis !== 'undefined') {
-      if (speechSynthesis.paused) speechSynthesis.resume();
-      const silent = new SpeechSynthesisUtterance(' ');
-      silent.volume = 0;
-      speechSynthesis.speak(silent);
-    }
-  } catch {
-    // no speech synthesis
-  }
-  try {
-    const ctx = new AudioContext();
-    const source = ctx.createBufferSource();
-    source.buffer = ctx.createBuffer(1, 1, 22050);
-    source.connect(ctx.destination);
-    source.start();
-    void ctx.resume().catch(() => undefined);
-    window.setTimeout(() => {
-      void ctx.close().catch(() => undefined);
-    }, 1000);
-  } catch {
-    // no Web Audio
-  }
 }
 
 export const systemVoiceAvailable = () =>

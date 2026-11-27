@@ -25,8 +25,9 @@ const load = (requested?: KokoroDtype) => {
   tts = KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
     dtype,
     device: onGpu ? 'webgpu' : 'wasm',
-    progress_callback: (p: { status?: string; progress?: number }) => {
-      if (p.status === 'progress' && typeof p.progress === 'number') {
+    // Only the model weights report progress: the small config/tokenizer files would make the bar jump to 100%.
+    progress_callback: (p: { status?: string; progress?: number; total?: number }) => {
+      if (p.status === 'progress' && typeof p.progress === 'number' && (p.total ?? 0) > 5_000_000) {
         const percent = Math.floor(p.progress);
         if (percent !== lastPercent) {
           lastPercent = percent;

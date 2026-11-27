@@ -21,6 +21,7 @@ import { handleGateway, upgradeGateway } from './previewGateway.ts';
 import { PresenceHub } from './presence.ts';
 import { HttpError, Swarm } from './swarm.ts';
 import { StackHouseHqService } from './hq/hqService.ts';
+import { sendCompressedJson } from './compressJson.ts';
 import { streamNanoRepoChat } from './ai/nano/nanoEngine.ts';
 import { getVoiceBackendStatus, probePocketTts, synthesizeWithPocketTts } from './voice/voiceService.ts';
 import type { LightingMode, NanoChatTurn, RuntimeKind } from '../shared/hqTypes.ts';
@@ -317,7 +318,8 @@ app.post('/api/progress/coffee', route((req) => swarm.drankCoffee(req.body?.id))
 app.post('/api/progress/demo', route((req) => swarm.demoProgress(req.body ?? {})));
 
 // ---------- StackHouse Realistic 3D Multi-Floor GitHub Agent HQ ----------
-app.get('/api/hq/state', route(() => hq.getSnapshot()));
+// Polled every 2.5 s by tabs behind Firebase Hosting (no websocket there), so it's sent compressed.
+app.get('/api/hq/state', route((req, res) => sendCompressedJson(req, res, hq.getSnapshot())));
 app.post('/api/hq/sync', route(() => hq.syncNow()));
 app.post(
   '/api/hq/lighting',

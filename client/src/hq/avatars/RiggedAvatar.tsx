@@ -6,17 +6,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { AgentAnim, AgentState, AvatarAppearance, RepoAgent } from '../../../../shared/hqTypes';
+import type { AgentAnim, AvatarAppearance, RepoAgent } from '../../../../shared/hqTypes';
 import type { VisemeFrame } from '../../voice/speakers';
-
-const STATUS_BADGE_COLORS: Record<AgentState, { bg: string; dot: string; label: string }> = {
-  working: { bg: 'rgba(14, 165, 233, 0.92)', dot: '#38bdf8', label: 'CODING' },
-  thinking: { bg: 'rgba(168, 85, 247, 0.92)', dot: '#c084fc', label: 'THINKING' },
-  waiting_approval: { bg: 'rgba(245, 158, 11, 0.95)', dot: '#fbbf24', label: 'APPROVAL' },
-  meeting: { bg: 'rgba(236, 72, 153, 0.92)', dot: '#f472b6', label: 'HUDDLE' },
-  break: { bg: 'rgba(16, 185, 129, 0.9)', dot: '#34d399', label: 'BREAK' },
-  idle: { bg: 'rgba(51, 65, 85, 0.88)', dot: '#94a3b8', label: 'IDLE' },
-};
 
 function HairMesh({ appearance }: { appearance: AvatarAppearance }) {
   const mat = useMemo(
@@ -300,7 +291,6 @@ export function RiggedAvatar({
     }
   });
 
-  const badge = STATUS_BADGE_COLORS[agent.state];
   const shoulderW = agent.appearance.gender === 'feminine' ? 0.19 : 0.22;
 
   return (
@@ -466,66 +456,18 @@ export function RiggedAvatar({
       {/* Floating [status] RepoName Pill & Ambient Nano Speech Bubble (crisp constant screen-space scale) */}
       {showPills && (
         <Html position={[0, 1.96, 0]} center zIndexRange={[10, 0]}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, pointerEvents: 'none' }}>
-            {agent.bubble && agent.bubble.expiresAt > Date.now() && (
-              <div
-                style={{
-                  background: 'rgba(15, 23, 42, 0.92)',
-                  color: '#f8fafc',
-                  border: '1px solid rgba(148, 163, 184, 0.35)',
-                  borderRadius: 9,
-                  padding: '3px 8px',
-                  fontSize: 10,
-                  lineHeight: 1.3,
-                  maxWidth: 180,
-                  textAlign: 'center',
-                  boxShadow: '0 6px 18px rgba(0,0,0,0.35)',
-                  backdropFilter: 'blur(8px)',
-                }}
-              >
-                {agent.bubble.text}
-              </div>
-            )}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, pointerEvents: 'none' }}>
+            {agent.bubble && agent.bubble.expiresAt > Date.now() && <div className="sh-bubble">{agent.bubble.text}</div>}
             <button
               type="button"
+              className={`sh-tag ${selected ? 'is-selected' : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect(agent);
               }}
-              style={{
-                pointerEvents: 'auto',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '2px 7px',
-                borderRadius: 999,
-                border: selected ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.2)',
-                background: 'rgba(15, 23, 42, 0.82)',
-                color: '#f8fafc',
-                fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-                fontSize: 10,
-                fontWeight: 600,
-                whiteSpace: 'nowrap',
-                boxShadow: selected ? '0 0 12px rgba(56,189,248,0.55)' : '0 3px 10px rgba(0,0,0,0.32)',
-                backdropFilter: 'blur(8px)',
-              }}
+              aria-label={`Talk to ${agent.displayName} about ${agent.repo.name}`}
             >
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  background: badge.bg,
-                  color: '#090d16',
-                  borderRadius: 999,
-                  padding: '1px 5px',
-                  fontSize: 8,
-                  fontWeight: 800,
-                  letterSpacing: '0.04em',
-                }}
-              >
-                {badge.label}
-              </span>
+              <i className={`sh-dot is-${agent.state}`} aria-hidden="true" />
               <span>{agent.repo.name}</span>
             </button>
           </div>

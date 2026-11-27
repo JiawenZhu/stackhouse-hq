@@ -19,6 +19,7 @@ import {
   recordConversationTurnToFirestore,
   streamFirebaseHybridChat,
 } from '../firebase/hybridAiService';
+import { firebaseDisabledReason, noteFirebaseFailure } from '../firebase/hybridMode';
 import { getBrowserLanguageModel } from './nanoSupport';
 
 export type NanoReplySource =
@@ -164,7 +165,9 @@ export function createRepoAgentBrain(agent: RepoAgent): AgentBrain {
       // 1. Primary Hackathon Path: Firebase AI Logic Hybrid Inference SDK (`firebase/ai`)
       //    Automatically runs on-device via Chrome Gemini Nano when available (`PREFER_ON_DEVICE`),
       //    falling back seamlessly to Cloud Gemini 3.5 Flash-Lite via Firebase AI Logic!
-      try {
+      //    Skipped once Firebase failed for good this session (e.g. an expired API key on the public site),
+      //    so each turn doesn't pay for a doomed round trip before the fallbacks below.
+      if (!firebaseDisabledReason()) try {
         let full = '';
         let resolvedSource: NanoReplySource =
           mode === 'prefer_in_cloud' || mode === 'only_in_cloud' ? 'firebase_in_cloud' : 'firebase_on_device';
@@ -215,7 +218,7 @@ export function createRepoAgentBrain(agent: RepoAgent): AgentBrain {
         }
       } catch (err) {
         if (signal.aborted) return;
-        console.warn('[StackHouse Hybrid AI] Firebase AI Logic fallback triggered:', err);
+        if (!noteFirebaseFailure(err)) console.warn('[StackHouse Hybrid AI] Firebase AI Logic fallback triggered:', err);
       }
 
       // 2. Direct Chrome Built-in Gemini Nano fallback (e.g. strict air-gapped offline session)
