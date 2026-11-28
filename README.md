@@ -4,13 +4,74 @@
 [![Firebase AI Logic](https://img.shields.io/badge/Firebase_AI_Logic-Hybrid_Inference_(PREFER__ON__DEVICE)-4285F4?logo=googlecloud&logoColor=white)](https://firebase.google.com/docs/ai-logic)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](./LICENSE)
 
-> Built for the **#BuildHybridAI 2026 — Firebase Hybrid AI Hackathon**.  
+> Built for the **#BuildHybridAI 2026 — Firebase Hybrid AI Hackathon** ([**Devpost Submission & Full Walkthrough**](./DEVPOST_SUBMISSION.md)).  
 > **Live Public URL:** https://stackhouse-hybrid-2026.web.app  
 > **GitHub Repository:** https://github.com/JiawenZhu/stackhouse-hq
 
 **StackHouse HQ** transforms your GitHub organization into a **realistic, open-front 3D architectural cutaway tower** where **1 GitHub Repository = 1 Autonomous 3D Engineer Agent** living and working across 7 specialized floors.
 
 Click any agent in the building to glide the camera into a **studio 3D portrait voice call** powered by **Firebase AI Logic Hybrid Inference (`firebase/ai`)** + **WebGPU Open-Source Voice (`Kokoro-82M`)**. Your on-device **Gemini Nano** presenter briefs you on what has been fixed vs. what is still unfixed, records structured notes from your conversation into **`CONVERSATION_NOTES.md`** & **`ISSUES_LOG.md`** (persisted in **Cloud Firestore** with IndexedDB offline caching), and **hands the work to a real coding CLI** (**Claude Code**, **Codex** or **Antigravity**, plus local **Ollama**), then reads its result back to you in the chat.
+
+![StackHouse HQ full 7-floor 3D cutaway tower in Day lighting showing the clean white lobby directory HUD, per-floor agent status dots, quiet control strip, and Agents directory](./docs/screenshots/01-full-tower-day.png)
+
+---
+
+## Visual Walkthrough (All 15 Live Captures)
+
+Captured directly against **`https://stackhouse-hybrid-2026.web.app`** in Chrome WebGL (`1440×900`, `N8AOPostPass` ambient occlusion, `ACESFilmicToneMapping`, and selective bloom) with **0 page errors**.
+
+| **2. Vice-City Coastal Dusk & Skyline** | **3. Selective Bloom Atmosphere (Night)** |
+| :---: | :---: |
+| ![StackHouse HQ in Dusk lighting with coral-violet GLSL sky dome, warm interior bounce lighting, and lit downtown skyscraper clusters](./docs/screenshots/02-full-tower-dusk.png) | ![StackHouse HQ in Night mode showing selective bloom across rooftop signage, string lights, plaza bollards, and LED vehicle lights](./docs/screenshots/03-full-tower-night-bloom.png) |
+| Procedural Rayleigh/Mie Dusk sky dome, warm studio bounce & lit skyline suites. | Selective bloom glow on signage, string lights, bollards & taillights. |
+
+| **4. Rooftop Sky Garden Terrace** | **5. Floor 05 — The Bridge (Executive KPI Wall)** |
+| :---: | :---: |
+| ![Rooftop Sky Garden featuring illuminated STACKHOUSE HQ signage, string lights, cedar planters, and relaxing agents](./docs/screenshots/04-sky-garden-rooftop.png) | ![Floor 05 The Bridge walnut executive suite showing live GitHub organization KPI wall metrics](./docs/screenshots/05-the-bridge-kpi.png) |
+| `R Sky Garden` terrace deck, cedar planters & illuminated HQ marquee. | Walnut executive floor displaying `16 Repos`, `11 Open PRs`, and `17 Open Issues`. |
+
+| **6. Floor 04 — The Lab (AI & Voice R&D)** | **7. Floor 03 — Ops Control (CI/CD Wall)** |
+| :---: | :---: |
+| ![Floor 04 The Lab featuring AI architecture whiteboard, wooden amphitheater seating, and glass review pod](./docs/screenshots/06-the-lab-ai.png) | ![Floor 03 Ops Control showing glare-free matte OLED telemetry monitor and multi-runtime workstations](./docs/screenshots/07-ops-control-telemetry.png) |
+| AI/ML & Voice R&D floor with whiteboard diagrams, glass pod & amphitheater. | Anti-glare matte OLED wall monitor tracking live CI checks, branches & runtimes. |
+
+| **8. Floor 02 — The Studio & Spiral Slide** | **9. Floor 01 — Rec Lounge & Live Banter** |
+| :---: | :---: |
+| ![Floor 02 The Studio featuring terracotta accent walls and curved copper spiral slide entry](./docs/screenshots/08-the-studio-slide.png) | ![Floor 01 The Rec & Lounge showing billiards pool table, ping-pong rally, and idle agents](./docs/screenshots/09-rec-lounge-games.png) |
+| Frontend & Product studio featuring terracotta walls & curved multi-floor slide. | Idle engineers play billiards & ping-pong with contextual low-latency banter. |
+
+| **10. Ground Floor — The Commons & Plaza** | **11. Wayfinding Activity Feed** |
+| :---: | :---: |
+| ![Ground Floor G The Commons artisan coffee bar, spiral slide landing pad, and clearcoat vehicles](./docs/screenshots/10-the-commons-cafe.png) | ![Right directory switched to Activity tab showing clean relative timestamps and runtime events](./docs/screenshots/11-live-activity-feed.png) |
+| Artisan espresso bar, slide landing pad, clearcoat cars & textured avenue. | Clean chronological activity feed (*Coding*, *Thinking*, slide rides & runtime actions). |
+
+| **12. Modern 3D Portrait Voice Drawer (Mateo)** | **13. Live Editable `CONVERSATION_NOTES.md`** |
+| :---: | :---: |
+| ![Modernized white building-wayfinding voice drawer for Mateo with studio 3D portrait, waveform meter, note logging, and quick actions](./docs/screenshots/12-voice-portrait-mateo.png) | ![Notes tab displaying editable CONVERSATION_NOTES.md with one-click Save to disk and Firestore](./docs/screenshots/13-markdown-conversation-notes.png) |
+| Studio 3D portrait, FFT level meter, quick suggestions, hold-to-talk & collapsible settings. | Live editable `CONVERSATION_NOTES.md` persisted to disk + Cloud Firestore (`Save`). |
+
+| **14. Live Editable `ISSUES_LOG.md`** | **15. Character-Specific Expressive Rig (Maya)** |
+| :---: | :---: |
+| ![Issues log tab displaying ISSUES_LOG.md with active branch, CI state, and open issues](./docs/screenshots/14-markdown-issues-log.png) | ![Maya 3D studio portrait with designer wireframe glasses, layered hair ribbon blades, Markdown conversation reply, and Floor 02 backdrop](./docs/screenshots/15-voice-portrait-maya.png) |
+| Real-time fixed vs. unfixed `ISSUES_LOG.md` compiled into `AGENT_BRIEF.md` on hand-off. | Distinct per-agent portrait traits (glasses, hair blades, irises) & Markdown replies. |
+
+### Screenshot-by-Screenshot Breakdown
+
+1. **`01-full-tower-day.png` — Modern Wayfinding Overview (Day):** Renders the 7-level open-front cutaway building (`Sky Garden` down to `G The Commons`) paired with an architectural lobby directory (floor codes `R`–`G` and live agent state dots), quiet top strip (`Day`/`Dusk`/`Night`, `Orbit`/`Follow`/`Walk`, `Names`/`Glow`, GitHub sync), searchable `Agents` list, and quiet bottom status line.
+2. **`02-full-tower-dusk.png` — Coastal Dusk Horizon:** Shifts the procedural GLSL sky shader (`CityBackdrop.tsx`) into a twilight coral-violet gradient while warming interior LEDs and illuminating background skyscraper suite bands.
+3. **`03-full-tower-night-bloom.png` — Night Selective Bloom:** Showcases `n8ao` ambient occlusion and `postprocessing` selective bloom across rooftop string lights, plaza bollards, LED vehicle lights, and server racks.
+4. **`04-sky-garden-rooftop.png` — Rooftop Sky Garden (`R`):** Selecting `Sky Garden` smoothly glides `TowerCameraRig` up to the illuminated **STACKHOUSE HQ** marquee, cedar planters, and glass terrace guardrails.
+5. **`05-the-bridge-kpi.png` — Executive Suite (`05 The Bridge`):** Dark walnut paneling and glass boardroom fronting the real-time CanvasTexture KPI wall (`16 Repos`, `11 Open PRs`, `17 Open Issues`).
+6. **`06-the-lab-ai.png` — AI & Voice R&D (`04 The Lab`):** Features the Agent Architecture whiteboard, glass review pod, stepped wooden amphitheater stairs, and multi-monitor workstations.
+7. **`07-ops-control-telemetry.png` — Telemetry Center (`03 Ops Control`):** Engineered with anti-glare matte OLED screens (`roughness: 0.85`) tracking live branches, CI status, and coding runtime telemetry beside blinking server racks.
+8. **`08-the-studio-slide.png` — Frontend Studio (`02 The Studio`):** Terracotta accent walls, botanical trees, collaborative desks, and the polished curved copper **spiral slide** entry connecting down through the building.
+9. **`09-rec-lounge-games.png` — Rec & Lounge (`01 The Rec & Lounge`):** Idle agents autonomously navigate downstairs via `shared/navGraph.ts` to play billiards and ping-pong with contextual banter.
+10. **`10-the-commons-cafe.png` — Lobby & Streetscape (`G The Commons`):** Artisan espresso bar next to the spiral slide landing mat, overlooking the granite sidewalk and sculpted clearcoat cars.
+11. **`11-live-activity-feed.png` — Real-Time Wayfinding Activity Feed:** Switching the right directory to `Activity` surfaces chronological events (*Antigravity*, *Ollama*, celebrations, spiral slide rides, and repo reviews).
+12. **`12-voice-portrait-mateo.png` — On-Demand 3D Portrait & Voice Drawer (`Mateo`):** Clicking an agent zooms into Floor 05 and lazy-loads `AgentVoiceModal.tsx` (`ExpressivePortrait.tsx` + voice engine + Firebase SDK only on demand) with quick actions, `Hold to talk`, and collapsible `Settings`.
+13. **`13-markdown-conversation-notes.png` — Editable `CONVERSATION_NOTES.md` (`Notes` Tab):** Displays distilled user intent, pending action items, and hand-off sections with one-click **Save** syncing to disk and Cloud Firestore.
+14. **`14-markdown-issues-log.png` — Editable `ISSUES_LOG.md` (`Issues log` Tab):** Tracks active branch, CI health, unfixed issues, shipped fixes, and runtime logs compiled into `AGENT_BRIEF.md` on dispatch.
+15. **`15-voice-portrait-maya.png` — Multi-Trait Character Portrait & Markdown Reply (`Maya`):** Renders Maya's distinct 3D studio rig (emerald irises, wireframe glasses, tapered hair blades) speaking a structured briefing while her character stands on Floor 02 beside the glass elevator.
 
 ---
 
