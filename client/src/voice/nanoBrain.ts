@@ -14,11 +14,13 @@
 
 import type { HybridInferenceSource } from '../../../shared/firebaseSchema';
 import type { NanoChatTurn, RepoAgent, VoiceTaskDispatch } from '../../../shared/hqTypes';
+import { RUNTIME_LABEL, runtimeMentioned } from '../../../shared/runtimeNames';
 import {
   getActiveHybridMode,
   recordConversationTurnToFirestore,
   streamFirebaseHybridChat,
 } from '../firebase/hybridAiService';
+import { firebaseDisabledReason, noteFirebaseFailure } from '../firebase/hybridMode';
 import { getBrowserLanguageModel } from './nanoSupport';
 
 export type NanoReplySource =
@@ -45,13 +47,23 @@ const english = [{ type: 'text', languages: ['en'] }];
 const DISPATCH_TAG_RE = /\[DISPATCH_TASK:\s*([^\]]+?)\s*\]/i;
 const NOTE_TAG_RE = /\[NOTE:\s*([^\]]+?)\s*\]/i;
 const ACTION_RE =
-  /\b(fix|patch|debug|resolve|build|implement|add|create|refactor|optimize|open a pr|create a pr|write tests|run tests|upgrade|hand off|send to)\b/i;
+  /\b(fix|patch|debug|resolve|build|implement|add|create|refactor|optimize|open a pr|create a pr|write tests|run tests|upgrade|hand off|send to|go ahead|do it|(?:ask|tell|have|get) (?:claude|codex|anti[\s-]?gravity))\b/i;
 const QUESTION_ONLY_RE =
   /^(what|which|who|where|when|why|how many|tell me|walk me|summarize|explain|status|how is|how's)\b/i;
 const NOTE_ONLY_RE =
   /^(just take a note|take a note|note down|jot down|save a note|log this note|record that|remember that)\b/i;
 
 let nanoKeepWarm: { destroy(): void } | null = null;
+
+/** One line on the current hand-off for the prompt, so "what is Claude doing?" gets a real answer. */
+export function handoffLine(agent: RepoAgent): string {
+  const h = agent.handoff;
+  if (!h) return 'HAND-OFF: nothing has been handed to a coding agent in this chat yet.';
+  const who = RUNTIME_LABEL[h.runtime];
+  if (h.status === 'running') return `HAND-OFF: ${who} is working on "${h.title}" right now; latest step: ${h.step}.${h.queued ? ` ${h.queued} follow-up(s) waiting.` : ''}`;
+  if (h.status === 'saved') return `HAND-OFF: "${h.title}" is saved in the notes for ${who}'s next session (${who} isn't installed here).`;
+  return `HAND-OFF: ${who} ${h.status === 'done' ? 'finished' : 'stopped on'} "${h.title}". Its summary: ${h.summary ?? 'none'}${h.prUrl ? ` PR: ${h.prUrl}` : ''}`;
+}
 
 export function buildClientSystemPrompt(agent: RepoAgent): string {
   const r = agent.repo;
@@ -77,6 +89,8 @@ Branch: ${r.activeBranch}. CI: ${r.ciStatus}.
 FIXED / SHIPPED: ${fixed || 'none'}.
 NOT FIXED YET (OPEN ISSUES): ${unfixed || 'none'}.
 OPEN PRs: ${prs || 'none'}.
+${handoffLine(agent)}
+You can hand work to Claude Code, Codex or Antigravity; they run on the office's computer and report back here.
 README: ${r.readmeSummary.slice(0, 420)}.`;
 }
 
@@ -108,6 +122,7 @@ function detectClientDispatch(utterance: string, rawReply: string, agent: RepoAg
       taskTitle: tag,
       taskPrompt: `Repository: ${agent.repoId}\nVoice instruction: "${utterance}"\nConfirmed plan: ${tag}`,
       confidence: 0.95,
+      runtime: runtimeMentioned(utterance),
     };
   }
   const clean = utterance.trim();
@@ -122,12 +137,14 @@ function detectClientDispatch(utterance: string, rawReply: string, agent: RepoAg
       taskTitle: title.charAt(0).toUpperCase() + title.slice(1),
       taskPrompt: `Repository: ${agent.repoId}\nVoice instruction: "${clean}"`,
       confidence: 0.88,
+      runtime: runtimeMentioned(clean),
     };
   }
   return { shouldDispatch: false, actionKind: 'feature', taskTitle: '', taskPrompt: '', confidence: 0 };
 }
 
-export function createRepoAgentBrain(agent: RepoAgent): AgentBrain {
+/** `latest` returns the freshest copy of the agent (its hand-off changes during a chat); defaults to the one given. */
+export function createRepoAgentBrain(agent: RepoAgent, latest: () => RepoAgent = () => agent): AgentBrain {
   let chromeNanoReady = false;
 
   return {
@@ -159,12 +176,14 @@ export function createRepoAgentBrain(agent: RepoAgent): AgentBrain {
     async *reply(history: NanoChatTurn[], signal: AbortSignal): AsyncIterable<BrainChunk> {
       const lastUser = [...history].reverse().find((t) => t.role === 'user')?.text ?? '';
       const mode = getActiveHybridMode();
-      const systemPrompt = buildClientSystemPrompt(agent);
+      const systemPrompt = buildClientSystemPrompt(latest());
 
       // 1. Primary Hackathon Path: Firebase AI Logic Hybrid Inference SDK (`firebase/ai`)
       //    Automatically runs on-device via Chrome Gemini Nano when available (`PREFER_ON_DEVICE`),
       //    falling back seamlessly to Cloud Gemini 3.5 Flash-Lite via Firebase AI Logic!
-      try {
+      //    Skipped once Firebase failed for good this session (e.g. an expired API key on the public site),
+      //    so each turn doesn't pay for a doomed round trip before the fallbacks below.
+      if (!firebaseDisabledReason()) try {
         let full = '';
         let resolvedSource: NanoReplySource =
           mode === 'prefer_in_cloud' || mode === 'only_in_cloud' ? 'firebase_in_cloud' : 'firebase_on_device';
@@ -215,7 +234,7 @@ export function createRepoAgentBrain(agent: RepoAgent): AgentBrain {
         }
       } catch (err) {
         if (signal.aborted) return;
-        console.warn('[StackHouse Hybrid AI] Firebase AI Logic fallback triggered:', err);
+        if (!noteFirebaseFailure(err)) console.warn('[StackHouse Hybrid AI] Firebase AI Logic fallback triggered:', err);
       }
 
       // 2. Direct Chrome Built-in Gemini Nano fallback (e.g. strict air-gapped offline session)
@@ -318,7 +337,7 @@ export function createRepoAgentBrain(agent: RepoAgent): AgentBrain {
                 text: cleanText,
                 source: parsed.source ?? 'local_grounded',
                 latencyMs,
-                dispatch: parsed.dispatch,
+                dispatch: parsed.dispatch && { ...parsed.dispatch, runtime: parsed.dispatch.runtime ?? runtimeMentioned(lastUser) },
                 noteSummary,
               };
             }

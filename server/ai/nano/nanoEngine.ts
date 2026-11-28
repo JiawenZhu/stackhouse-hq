@@ -3,6 +3,7 @@
 // instant repo-grounded deterministic fallback so --demo and offline environments never break.
 
 import type { NanoChatTurn, RepoAgent, RepoContext, RuntimeKind, VoiceTaskDispatch } from '../../../shared/hqTypes.ts';
+import { RUNTIME_LABEL } from '../../../shared/runtimeNames.ts';
 import {
   buildBanterPrompt,
   buildRepoSystemPrompt,
@@ -73,7 +74,7 @@ export function buildGroundedRepoReply(
   const lower = userMessage.toLowerCase();
 
   if (dispatch.shouldDispatch) {
-    return `Got it — I saved your notes for ${repo.name} into CONVERSATION_NOTES.md and handed off to ${runtime} with ISSUES_LOG.md so it can ${dispatch.taskTitle.toLowerCase()} on ${repo.activeBranch}.`;
+    return `Got it — I saved your notes for ${repo.name} into CONVERSATION_NOTES.md and handed it to ${RUNTIME_LABEL[runtime]} with ISSUES_LOG.md, to ${dispatch.taskTitle.charAt(0).toLowerCase()}${dispatch.taskTitle.slice(1)} on ${repo.activeBranch}. I'll tell you when it's done.`;
   }
 
   const noted = extractUserNote(userMessage);

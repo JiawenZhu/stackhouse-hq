@@ -167,6 +167,31 @@ export interface AgentLogEntry {
   text: string;
 }
 
+/** Where a voice chat's hand-off to a coding CLI stands. `saved`: the CLI isn't installed, so it waits in the notes. */
+export type HandoffStatus = 'running' | 'done' | 'failed' | 'saved';
+
+/** The latest hand-off from a voice chat to Claude Code, Codex or Antigravity, shown and spoken in the chat. */
+export interface AgentHandoff {
+  /** Increases with every run, so the chat speaks each result once. */
+  seq: number;
+  runtime: RuntimeKind;
+  status: HandoffStatus;
+  title: string;
+  /** What it's doing right now ("Editing auth.ts"). */
+  step: string;
+  /** Its own short summary once it finishes, without markdown. */
+  summary: string | null;
+  prUrl: string | null;
+  /** The CLI session a follow-up resumes. */
+  sessionId: string | null;
+  /** Follow-ups waiting for the current run to finish. */
+  queued: number;
+  startedAt: number;
+  finishedAt: number | null;
+  /** True in the demo, where no CLI runs. */
+  simulated: boolean;
+}
+
 export interface RepoAgent {
   id: string;
   displayName: string;
@@ -187,6 +212,8 @@ export interface RepoAgent {
   bubble: SpeechBubble | null;
   updatedAt: number;
   recentLogs: AgentLogEntry[];
+  /** The latest hand-off from a voice chat, if any. */
+  handoff?: AgentHandoff | null;
 }
 
 export interface AgentEvent {
@@ -278,6 +305,8 @@ export interface VoiceTaskDispatch {
   taskTitle: string;
   taskPrompt: string;
   confidence: number;
+  /** The coding CLI the person named ("ask Codex to…"), when they named one. */
+  runtime?: RuntimeKind;
 }
 
 export interface NanoChatTurn {

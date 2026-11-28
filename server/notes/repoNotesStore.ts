@@ -42,7 +42,18 @@ interface RepoMemoryState {
   agentLogs: Array<{ at: string; runtime: string; text: string }>;
   notes: DistilledUserNote[];
   conversation: ConversationEntry[];
+  handoffs: HandoffNote[];
   lastBriefMd: string;
+}
+
+/** One hand-off to a coding CLI and how it ended, for the next session to read. */
+export interface HandoffNote {
+  at: string;
+  runtime: string;
+  title: string;
+  status: 'done' | 'failed' | 'saved';
+  summary: string;
+  prUrl: string | null;
 }
 
 const repoSlug = (repoId: string) => repoId.replace(/[^a-zA-Z0-9._-]+/g, '__');
@@ -73,6 +84,7 @@ export class RepoNotesStore {
         agentLogs: [],
         notes: [],
         conversation: [],
+        handoffs: [],
         lastBriefMd: '',
       };
       this.states.set(repo.repoId, st);
@@ -163,6 +175,26 @@ export class RepoNotesStore {
     } else {
       for (const a of actions) {
         lines.push(`- [ ] ${a.actionItem}`);
+      }
+    }
+
+    const waiting = st.handoffs.filter((h) => h.status === 'saved');
+    lines.push('', `## ⏳ Waiting for the next coding session (${waiting.length})`);
+    if (waiting.length === 0) {
+      lines.push('- _Nothing waiting._');
+    } else {
+      for (const h of waiting) lines.push(`- [ ] ${h.title} _(for ${h.runtime}, asked ${h.at})_`);
+    }
+
+    const finished = st.handoffs.filter((h) => h.status !== 'saved');
+    lines.push('', `## 🤝 Hand-off results (${finished.length})`);
+    if (finished.length === 0) {
+      lines.push('- _No hand-offs have finished yet._');
+    } else {
+      for (const h of finished.slice(-10)) {
+        lines.push(`- **${h.at}** ${h.runtime}, ${h.status === 'done' ? 'finished' : 'stopped'}: ${h.title}`);
+        if (h.summary) lines.push(`  - ${h.summary}`);
+        if (h.prUrl) lines.push(`  - PR: ${h.prUrl}`);
       }
     }
 
@@ -292,6 +324,15 @@ export class RepoNotesStore {
       });
     }
     await this.syncToDisk(agent.repo);
+  }
+
+  /** Records how a hand-off ended (or that it waits for a CLI), then rewrites the files. A finished one clears its wait. */
+  async recordHandoff(repo: RepoContext, note: Omit<HandoffNote, 'at'>): Promise<RepoNotesBundle> {
+    const st = this.ensureState(repo);
+    if (note.status !== 'saved') st.handoffs = st.handoffs.filter((h) => !(h.status === 'saved' && h.title === note.title));
+    st.handoffs.push({ ...note, at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
+    if (st.handoffs.length > 40) st.handoffs.splice(0, st.handoffs.length - 40);
+    return this.syncToDisk(repo);
   }
 
   /** Record a human <-> Nano conversation turn and any structured Nano note into `CONVERSATION_NOTES.md`. */

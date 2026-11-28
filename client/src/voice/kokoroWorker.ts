@@ -4,7 +4,13 @@
  * Runs off the main thread so the 60 FPS 3D cutaway tower never stutters.
  * Uses fp32 on WebGPU (~330 MB, cached in Cache Storage) or q8 on WASM.
  */
+import { env } from '@huggingface/transformers';
 import { KokoroTTS } from 'kokoro-js';
+import { voiceModelCache } from './modelStore';
+
+// Keep the model on disk (OPFS) so it downloads once per browser; Cache Storage drops a file this big.
+env.useCustomCache = true;
+env.customCache = voiceModelCache;
 
 export type KokoroDtype = 'fp32' | 'q8';
 
@@ -25,8 +31,9 @@ const load = (requested?: KokoroDtype) => {
   tts = KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
     dtype,
     device: onGpu ? 'webgpu' : 'wasm',
-    progress_callback: (p: { status?: string; progress?: number }) => {
-      if (p.status === 'progress' && typeof p.progress === 'number') {
+    // Only the model weights report progress: the small config/tokenizer files would make the bar jump to 100%.
+    progress_callback: (p: { status?: string; progress?: number; total?: number }) => {
+      if (p.status === 'progress' && typeof p.progress === 'number' && (p.total ?? 0) > 5_000_000) {
         const percent = Math.floor(p.progress);
         if (percent !== lastPercent) {
           lastPercent = percent;

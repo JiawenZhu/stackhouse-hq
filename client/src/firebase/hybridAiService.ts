@@ -15,6 +15,7 @@ import {
 } from '../../../shared/firebaseSchema';
 import type { NanoChatTurn, RepoAgent } from '../../../shared/hqTypes';
 import { createHybridModel, getFirebaseDb, HYBRID_CLOUD_MODEL, InferenceSource } from './firebaseClient';
+import { firebaseDisabledReason, getActiveHybridMode } from './hybridMode';
 
 export interface HybridStreamChunk {
   text: string;
@@ -24,15 +25,7 @@ export interface HybridStreamChunk {
   done?: boolean;
 }
 
-let activeHybridMode: HybridInferenceMode = 'prefer_on_device';
-
-export function getActiveHybridMode(): HybridInferenceMode {
-  return activeHybridMode;
-}
-
-export function setActiveHybridMode(mode: HybridInferenceMode): void {
-  activeHybridMode = mode;
-}
+export { getActiveHybridMode, setActiveHybridMode } from './hybridMode';
 
 /**
  * Stream a repository presenter/note-taker response via Firebase AI Logic Hybrid Inference (`firebase/ai`).
@@ -44,20 +37,23 @@ export async function* streamFirebaseHybridChat(opts: {
   mode?: HybridInferenceMode;
   signal?: AbortSignal;
 }): AsyncGenerator<HybridStreamChunk> {
-  const mode = opts.mode ?? activeHybridMode;
+  const mode = opts.mode ?? getActiveHybridMode();
   const startedAt = performance.now();
   const model = createHybridModel(mode, opts.systemPrompt);
 
   // Build multi-turn Contents array; prepend concise repo system context on first user turn so
   // both on-device Gemini Nano (`ChromeAdapter`) and in-cloud Gemini receive full repo grounding.
+  // The conversation opens with the agent's greeting, so the briefing goes on the first *user* turn (index 0 is a
+  // model turn): otherwise on-device Nano, which ignores inCloudParams.systemInstruction, answers as a generic bot.
   const recent = opts.history.slice(-10);
+  const firstUser = recent.findIndex((turn) => turn.role === 'user');
   const contents = recent.map((turn, idx) => ({
     role: turn.role === 'model' ? ('model' as const) : ('user' as const),
     parts: [
       {
         type: 'text' as const,
         text:
-          idx === 0 && turn.role === 'user'
+          idx === firstUser
             ? `${opts.systemPrompt}\n\nUser: ${turn.text}`
             : turn.text,
       },
@@ -138,7 +134,7 @@ export async function recordHybridTelemetryToFirestore(input: {
   replyChars: number;
   workspaceId?: string;
 }): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || firebaseDisabledReason()) return;
   try {
     const db = getFirebaseDb();
     const wsId = input.workspaceId ?? DEFAULT_WORKSPACE_ID;
@@ -194,7 +190,7 @@ export async function recordConversationTurnToFirestore(input: {
   latencyMs: number;
   workspaceId?: string;
 }): Promise<void> {
-  if (typeof window === 'undefined' || !input.humanText.trim() || !input.nanoText.trim()) return;
+  if (typeof window === 'undefined' || firebaseDisabledReason() || !input.humanText.trim() || !input.nanoText.trim()) return;
   try {
     const db = getFirebaseDb();
     const wsId = input.workspaceId ?? DEFAULT_WORKSPACE_ID;
@@ -233,7 +229,7 @@ export async function syncMarkdownDocToFirestore(input: {
   updatedBy: MarkdownHandoffDoc['updatedBy'];
   workspaceId?: string;
 }): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || firebaseDisabledReason()) return;
   try {
     const db = getFirebaseDb();
     const wsId = input.workspaceId ?? DEFAULT_WORKSPACE_ID;

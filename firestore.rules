@@ -31,6 +31,9 @@ service cloud.firestore {
       return rt in ['claude', 'codex', 'antigravity', 'ollama'];
     }
 
+    // What visitors say and write (transcripts, notes, dispatches, telemetry) is write-only in the public demo
+    // workspace: browsers only ever write it, and the server reads it with the Admin SDK, which skips these rules.
+
     // Root Workspace Document (Tower configuration + Hybrid AI aggregate counters)
     match /workspaces/{workspaceId} {
       allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
@@ -59,7 +62,7 @@ service cloud.firestore {
 
         // 3-File Markdown Handoff Memory: issues_log, conversation_notes, agent_brief
         match /markdownDocs/{docId} {
-          allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+          allow read: if isOwner(workspaceId);
           allow create, update: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
             && docId in ['issues_log', 'conversation_notes', 'agent_brief']
             && validStr(request.resource.data.fileName, 64)
@@ -70,7 +73,7 @@ service cloud.firestore {
 
         // Human <-> Hybrid AI Conversation & Note Turns
         match /conversations/{turnId} {
-          allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+          allow read: if isOwner(workspaceId);
           allow create: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
             && validStr(request.resource.data.agentId, 120)
             && validStr(request.resource.data.repoId, 180)
@@ -86,7 +89,7 @@ service cloud.firestore {
 
       // Coding Agent Task Handoff Dispatches
       match /dispatches/{dispatchId} {
-        allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+        allow read: if isOwner(workspaceId);
         allow create, update: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
           && validStr(request.resource.data.agentId, 120)
           && validStr(request.resource.data.repoId, 180)
@@ -98,7 +101,7 @@ service cloud.firestore {
 
       // Firebase AI Logic Hybrid Inference Routing Telemetry
       match /telemetry/{eventId} {
-        allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+        allow read: if isOwner(workspaceId);
         allow create: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
           && validInferenceMode(request.resource.data.mode)
           && validInferenceSource(request.resource.data.source)

@@ -10,7 +10,7 @@
 
 **StackHouse HQ** transforms your GitHub organization into a **realistic, open-front 3D architectural cutaway tower** where **1 GitHub Repository = 1 Autonomous 3D Engineer Agent** living and working across 7 specialized floors.
 
-Click any agent in the building to glide the camera into a **studio 3D portrait voice call** powered by **Firebase AI Logic Hybrid Inference (`firebase/ai`)** + **WebGPU Open-Source Voice (`Kokoro-82M`)**. Your on-device **Gemini Nano** presenter briefs you on what has been fixed vs. what is still unfixed, records structured notes from your conversation into **`CONVERSATION_NOTES.md`** & **`ISSUES_LOG.md`** (persisted in **Cloud Firestore** with IndexedDB offline caching), and hands off actionable engineering briefs (`AGENT_BRIEF.md`) to real coding runtimes (**Claude Code**, **Codex**, **Antigravity**, and **Ollama**).
+Click any agent in the building to glide the camera into a **studio 3D portrait voice call** powered by **Firebase AI Logic Hybrid Inference (`firebase/ai`)** + **WebGPU Open-Source Voice (`Kokoro-82M`)**. Your on-device **Gemini Nano** presenter briefs you on what has been fixed vs. what is still unfixed, records structured notes from your conversation into **`CONVERSATION_NOTES.md`** & **`ISSUES_LOG.md`** (persisted in **Cloud Firestore** with IndexedDB offline caching), and **hands the work to a real coding CLI** (**Claude Code**, **Codex** or **Antigravity**, plus local **Ollama**), then reads its result back to you in the chat.
 
 ---
 
@@ -28,7 +28,7 @@ flowchart LR
   end
 
   subgraph Cloud["Google Cloud & Firebase (stackhouse-hybrid-2026)"]
-    CloudGemini["Cloud Gemini 3.8 Flash & 3.8 Flash Live\n(AgentPlatformBackend Fallback)"]
+    CloudGemini["Cloud Gemini 3.8 Flash & 3.8 Flash Live\n(Gemini Developer API via GoogleAIBackend)"]
     Firestore[("Cloud Firestore (nam5)\nworkspaces / agents / markdownDocs /\nconversations / telemetry")]
     Hosting["Firebase Hosting CDN\n(Immutable Chunk & WASM Caching)"]
     CloudRun["Cloud Run (stackhouse-hq-api)\nRepo Sync · Behavior Tree · Runtime Bridge"]
@@ -59,18 +59,34 @@ flowchart LR
 
 ### 1. Genuine Firebase AI Logic Hybrid Inference (`firebase/ai`)
 Implemented in [`client/src/firebase/firebaseClient.ts`](./client/src/firebase/firebaseClient.ts) and [`client/src/firebase/hybridAiService.ts`](./client/src/firebase/hybridAiService.ts):
-- Uses `getAI(app, { backend: new AgentPlatformBackend('global') })`, `getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE, inCloudParams: { model: 'gemini-3.8-flash', ... }, onDeviceParams: { ... } })`, and `getLiveGenerativeModel(ai, { model: 'gemini-3.8-flash-live', ... })`.
+- Uses `getAI(app, { backend: new GoogleAIBackend() })` (the **Gemini Developer API**, which has a free tier), `getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE, inCloudParams: { model: 'gemini-3.8-flash', ... }, onDeviceParams: { ... } })`, and `getLiveGenerativeModel(ai, { model: 'gemini-3.8-flash-live', ... })`. Set `VITE_FIREBASE_AI_BACKEND=agent-platform` to use the paid Agent Platform (Vertex AI) Gemini API instead.
+- Thinking is off for spoken replies (`thinkingBudget: 0`): a voice answer needs to be quick, and thinking tokens would count against the reply's 240-token limit.
+- Without a Firebase key (or after a permanent Firebase error) the chat keeps working on the server's replies built from the repo's data ([`client/src/firebase/hybridMode.ts`](./client/src/firebase/hybridMode.ts)).
 - **Live Switchable Routing Modes in UI:** Toggle between **`Prefer On-Device (Hybrid)`**, **`Only On-Device (Nano)`**, and **`Prefer Cloud (Gemini 3.8 Flash)`** right inside the agent voice drawer to test local-first inference vs. automatic cloud fallback in real time.
 - **Per-Turn Routing Telemetry:** Reads `chunk.inferenceSource` / `response.inferenceSource` (`on_device` vs `in_cloud`) and logs latency, character counts, and fallback events to `workspaces/{wsId}/telemetry/{eventId}` in Cloud Firestore.
 
-### 2. Presenter + Note-Taker & 3-File Markdown Handoff Memory
+### 2. Pick a Voice: Natural (Downloads Once) or Computer (Instant)
+The first time you open a voice chat you choose how the agent sounds ([`client/src/voice/useAgentVoice.ts`](./client/src/voice/useAgentVoice.ts)):
+- **Natural voice** — Kokoro-82M running in your browser (WebGPU, in a Web Worker). It shows its download progress (about 330 MB, once), and the agent switches to it as soon as it's ready.
+- **Computer voice** — the browser's built-in speech, which starts immediately.
+
+The natural voice's model is kept in the browser's Origin Private File System ([`client/src/voice/modelStore.ts`](./client/src/voice/modelStore.ts)), so it downloads once per browser and later visits load it from disk in a few seconds. Your choice is remembered, and you can switch at any time under **Settings** in the chat. Agent replies are shown as formatted Markdown.
+
+### 3. Hand Work to Claude Code, Codex or Antigravity
+Say "fix it", "ask Codex to…", or press **Hand off** in the chat, and the agent passes the work to a real coding CLI on the computer the office runs on ([`server/agents/handoff.ts`](./server/agents/handoff.ts), [`server/agents/runtimeBridge.ts`](./server/agents/runtimeBridge.ts)):
+- A card in the chat shows what the CLI is doing step by step, then its summary and any pull request link; the agent reads the result aloud.
+- Follow-ups continue the same CLI session; one asked during a run waits for it.
+- Each result is written to the repo's `CONVERSATION_NOTES.md` under "Hand-off results". Without the CLI installed, the request is saved under "Waiting for the next coding session" instead.
+- The public site runs the demo, so hand-offs there are simulated and marked **demo**. Details and safety notes: [`docs/voice-handoff.md`](./docs/voice-handoff.md).
+
+### 4. Presenter + Note-Taker & 3-File Markdown Handoff Memory
 Instead of losing spoken bug reports in ephemeral chat, Nano acts as each repository's **Presenter & Note-Taker** ([`server/notes/repoNotesStore.ts`](./server/notes/repoNotesStore.ts)):
 - **`ISSUES_LOG.md`** — Tracks Fixed & Shipped commits, Unfixed / Open GitHub Issues, Open PRs, CI status, and coding runtime execution logs.
 - **`CONVERSATION_NOTES.md`** — Captures distilled human intent (`[NOTE: ...]`), pending action items, and the raw Human ↔ Hybrid AI transcript.
 - **`AGENT_BRIEF.md`** — Auto-synthesized handoff brief combining both Markdown files when dispatching tasks to **Claude Code**, **Codex**, **Antigravity**, or **Ollama**.
 - All three files are live-editable in the UI modal tabs and synced to **Cloud Firestore** (`markdownDocs/{docId}`).
 
-### 3. Realistic 7-Level Architectural Cutaway Tower
+### 5. Realistic 7-Level Architectural Cutaway Tower
 - **Rooftop — `Sky Garden`:** Illuminated roof signage, string lights, planters, glass railings, and smoke-break terrace.
 - **Floor 05 — `The Bridge`:** Executive/flagship repos, walnut finishes, glass boardroom, and live org KPI wall.
 - **Floor 04 — `The Lab`:** AI/ML/Voice R&D repos, collaborative desks, whiteboard, and wooden amphitheater seating.
@@ -78,12 +94,13 @@ Instead of losing spoken bug reports in ephemeral chat, Nano acts as each reposi
 - **Floor 02 — `The Studio`:** Product/Design/Frontend repos, terracotta accents, and spiral slide entry.
 - **Floor 01 — `The Rec & Lounge`:** Animated billiards/pool table, interactive ping-pong rallies, and lounge.
 - **Ground — `G The Commons`:** Artisan espresso bar, spiral slide landing zone, granite sidewalk plaza, sculpted clearcoat vehicles, and passing avenue traffic framed by a custom GLSL Rayleigh/Mie sky dome (Day / Vice-City Dusk / Night) and instanced city skyline with `N8AOPostPass` ambient occlusion.
+- **Lobby directory HUD:** a building-directory panel lists every floor with a coloured dot per agent's state (coding, thinking, free), next to a people list you can search, so you can find an agent without flying around ([`client/src/hq/hud/TowerHud.tsx`](./client/src/hq/hud/TowerHud.tsx)). It adapts to phones.
 
 ---
 
 ## Cloud Firestore Data Model & Security
 
-Defined with shared Zod schemas in [`shared/firebaseSchema.ts`](./shared/firebaseSchema.ts) and enforced by [`firestore.rules`](./firestore.rules) + [`firestore.indexes.json`](./firestore.indexes.json):
+Defined with shared Zod schemas in [`shared/firebaseSchema.ts`](./shared/firebaseSchema.ts) and enforced by [`firestore.rules`](./firestore.rules) + [`firestore.indexes.json`](./firestore.indexes.json). Notes, conversations, dispatches and telemetry can be read only by the workspace's owner (in the public demo, browsers can write them but not read them back; the server reads them with the Admin SDK):
 
 ```text
 workspaces/{workspaceId}                          # Tower metadata & aggregate Hybrid AI stats
@@ -103,8 +120,9 @@ workspaces/{workspaceId}                          # Tower metadata & aggregate H
 # 1. Install dependencies
 npm install
 
-# 2. Copy environment config (pre-configured for stackhouse-hybrid-2026)
-cp .env.example .env
+# 2. Copy the environment template and fill in your own Firebase web app's values
+#    (.env.local is git-ignored; Vite reads it from the repo root)
+cp .env.example .env.local
 
 # 3. Build client & server bundles
 npm run build
@@ -114,6 +132,8 @@ SWARM_HOME="$PWD/.swarm-home" SWARM_PORT=4388 node --import tsx server/index.ts 
 ```
 
 To sync your real GitHub repositories, authenticate `gh auth login` (or set `GITHUB_TOKEN`) and omit `--demo`.
+
+Without `VITE_FIREBASE_API_KEY` the app still runs: Firebase stays off and agents answer from the server. Real hand-offs need the `claude`, `codex` or `agy` CLI installed and signed in on the same computer.
 
 ### Enable Chrome On-Device Gemini Nano (Optional for Local `ON_DEVICE` Mode)
 In Chrome 138+ desktop:
@@ -126,7 +146,8 @@ In Chrome 138+ desktop:
 ## Firebase & Cloud Run Deployment
 
 ```bash
-# 1. Build optimized Vite vendor chunks + Node 22 server bundle
+# 1. Build optimized Vite vendor chunks + Node 24 server bundle (with .env.local in the repo root,
+#    so the Firebase settings are built into the page)
 npm run build
 
 # 2. Deploy Cloud Run backend API (us-central1)
@@ -139,6 +160,12 @@ gcloud run deploy stackhouse-hq-api \
 # 3. Deploy Firestore Security Rules, Composite Indexes & Firebase Hosting CDN
 firebase deploy --only firestore:rules,firestore:indexes,hosting --project stackhouse-hybrid-2026
 ```
+
+One-time Gemini setup for a new Firebase project: in the Firebase console open **AI Services → AI Logic → Get started** and choose the **Gemini Developer API**. Then, in Google Cloud → Credentials, allow the web API key to call the Firebase AI Logic API (`firebasevertexai.googleapis.com`).
+
+### Keeping keys safe
+- Real values live only in `.env.local`, which is git-ignored; `.env.example` holds placeholders.
+- A Firebase web API key always ends up in the page, so restrict it in Google Cloud: only your Hosting domains (and `localhost` for development) as referrers, and only the Firebase APIs the app uses. Turning on Firebase App Check adds stronger protection.
 
 ---
 

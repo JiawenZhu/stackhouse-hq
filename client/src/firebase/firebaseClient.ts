@@ -2,12 +2,14 @@
 // 1. Firebase App (`stackhouse-hybrid-2026`)
 // 2. Cloud Firestore with IndexedDB multi-tab offline persistence
 // 3. Firebase AI Logic (`@firebase/ai`) Hybrid Inference (`PREFER_ON_DEVICE` -> Gemini Nano on-device
-//    with automatic fallback to Cloud Gemini 3.8 Flash via AgentPlatformBackend, plus Gemini 3.8 Flash Live).
+//    with automatic fallback to Cloud Gemini 3.8 Flash, plus Gemini 3.8 Flash Live). The cloud side uses the Gemini
+//    Developer API (free tier); `VITE_FIREBASE_AI_BACKEND=agent-platform` switches to the paid Agent Platform API.
 
 import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
 import {
   AgentPlatformBackend,
   getAI,
+  GoogleAIBackend,
   getGenerativeModel,
   getLiveGenerativeModel,
   InferenceMode,
@@ -28,7 +30,8 @@ import type { HybridInferenceMode } from '../../../shared/firebaseSchema';
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
 export const FIREBASE_WEB_CONFIG: FirebaseOptions = {
-  apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyAlNIZ9KmUZyz7hghKCI0-xE6h4sQ4Oo6M',
+  // No fallback: the key comes only from `.env.local` (git-ignored); without one, Firebase stays off (hybridMode.ts).
+  apiKey: env.VITE_FIREBASE_API_KEY || '',
   authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'stackhouse-hybrid-2026.firebaseapp.com',
   projectId: env.VITE_FIREBASE_PROJECT_ID || 'stackhouse-hybrid-2026',
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'stackhouse-hybrid-2026.firebasestorage.app',
@@ -73,7 +76,7 @@ export function getFirebaseAi(): AI {
   if (cachedAi) return cachedAi;
   const app = getFirebaseApp();
   cachedAi = getAI(app, {
-    backend: new AgentPlatformBackend('global'),
+    backend: env.VITE_FIREBASE_AI_BACKEND === 'agent-platform' ? new AgentPlatformBackend('global') : new GoogleAIBackend(),
   });
   return cachedAi;
 }
@@ -102,6 +105,8 @@ export function createHybridModel(mode: HybridInferenceMode, systemInstruction: 
       generationConfig: {
         temperature: 0.45,
         maxOutputTokens: 240,
+        // A spoken reply needs no thinking, and thinking tokens count against maxOutputTokens (empty replies).
+        thinkingConfig: { thinkingBudget: 0 },
       },
     },
     onDeviceParams: {

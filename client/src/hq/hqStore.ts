@@ -16,7 +16,8 @@ import type {
   VoiceBackendStatus,
   VoiceTaskDispatch,
 } from '../../../shared/hqTypes';
-import { getActiveHybridMode, setActiveHybridMode } from '../firebase/hybridAiService';
+import { getActiveHybridMode, setActiveHybridMode } from '../firebase/hybridMode';
+import { unlockAudio } from '../voice/unlockAudio';
 
 interface HqClientState {
   connected: boolean;
@@ -88,7 +89,8 @@ export const useHqStore = create<HqClientState>((set, get) => ({
   selectedAgentId: null,
   cameraMode: 'orbit',
   showPills: true,
-  feedOpen: true,
+  // On a phone the list would cover the tower: start it closed there.
+  feedOpen: typeof window === 'undefined' || window.innerWidth > 760,
   bloomEnabled: true,
   syncing: false,
 
@@ -117,10 +119,15 @@ export const useHqStore = create<HqClientState>((set, get) => ({
     // Immediate REST fetch so UI renders on frame 1
     void pullState();
 
-    // Keep lightweight Cloud Run state polling active whenever WebSocket isn't open (e.g. Firebase Hosting CDN)
+    // Keep lightweight Cloud Run state polling active whenever WebSocket isn't open (e.g. Firebase Hosting CDN).
+    // A hidden tab stops polling (each snapshot is ~100 KB of JSON) and catches up the moment it's shown again.
     pollTimer = window.setInterval(() => {
-      if (!wsConnected) void pullState();
+      if (!wsConnected && document.visibilityState !== 'hidden') void pullState();
     }, 2500);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && !wsConnected) void pullState();
+    };
+    document.addEventListener('visibilitychange', onVisible);
 
     // Connect /ws/hq directly on local/custom origins (skip on *.web.app CDN where /api/** proxies over HTTP/2)
     if (!isFirebaseHostedOrigin()) {
@@ -157,6 +164,7 @@ export const useHqStore = create<HqClientState>((set, get) => ({
       closed = true;
       if (retryTimer) window.clearTimeout(retryTimer);
       if (pollTimer) window.clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
       ws?.close();
     };
   },
@@ -220,6 +228,8 @@ export const useHqStore = create<HqClientState>((set, get) => ({
       set({ selectedAgentId: null });
       return;
     }
+    // Still inside the click/tap: lets the voice panel speak once its chunk loads (Safari/iOS autoplay rules).
+    if (agentId !== get().selectedAgentId) unlockAudio();
     const agent = get().agents.find((a) => a.id === agentId);
     set({
       selectedAgentId: agentId,
