@@ -1,33 +1,35 @@
-// Floating glassmorphic HUD for StackHouse 3D Multi-Floor GitHub Agent HQ:
-// - Left floating floor navigator (Full Tower Overview + Sky Garden down to G The Commons)
-// - Top-right live clock, Day / Dusk / Night lighting toggle, Camera mode toggles
-// - Right collapsible live Activity & Repository Feed
+// The controls over the 3D tower, styled like a building's wayfinding signage:
+// - left: the lobby directory, one row per floor with a dot per agent on it, coloured by what they're doing;
+// - top right: clock, lighting and camera;
+// - right: the agents (searchable) and the live activity, hidden while a voice chat is open;
+// - bottom left: one quiet status line (GitHub account, demo data, coding runtimes, walk-mode keys).
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Activity,
-  Building2,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Footprints,
-  GitBranch,
-  Layers,
-  Moon,
-  RefreshCw,
-  Search,
-  Sparkles,
-  Sun,
-  Sunset,
-  Tag,
-  UserCheck,
-} from 'lucide-react';
-import type { BuildingFloor, CameraViewMode, LightingMode, RepoAgent } from '../../../../shared/hqTypes';
-import { prefetchCloudVoice } from '../../voice/speakers';
+import { ChevronLeft, ChevronRight, Moon, RefreshCw, Search, Sun, Sunset } from 'lucide-react';
+import type { AgentState, BuildingFloor, CameraViewMode, LightingMode, RepoAgent } from '../../../../shared/hqTypes';
 import { useHqStore } from '../hqStore';
 
+const STATE_WORDS: Record<AgentState, string> = {
+  working: 'Coding',
+  thinking: 'Thinking',
+  waiting_approval: 'Needs approval',
+  meeting: 'In a huddle',
+  break: 'On a break',
+  idle: 'Free',
+};
+
+const MAX_DOTS = 6;
+
 function formatClock(d: Date): string {
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function timeAgo(ts: number, now: number): string {
+  const s = Math.max(0, Math.round((now - ts) / 1000));
+  if (s < 60) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 export function TowerHud() {
@@ -35,7 +37,6 @@ export function TowerHud() {
   const agents = useHqStore((s) => s.agents);
   const events = useHqStore((s) => s.events);
   const runtimes = useHqStore((s) => s.runtimes);
-  const voiceStatus = useHqStore((s) => s.voiceStatus);
   const lighting = useHqStore((s) => s.lighting);
   const demo = useHqStore((s) => s.demo);
   const companyName = useHqStore((s) => s.companyName);
@@ -58,25 +59,24 @@ export function TowerHud() {
   const setBloomEnabled = useHqStore((s) => s.setBloomEnabled);
   const syncGithub = useHqStore((s) => s.syncGithub);
 
-  const [clockText, setClockText] = useState(() => formatClock(new Date()));
-  const [feedTab, setFeedTab] = useState<'repos' | 'activity'>('repos');
+  const [now, setNow] = useState(() => Date.now());
+  const [feedTab, setFeedTab] = useState<'agents' | 'activity'>('agents');
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    const t = window.setInterval(() => setClockText(formatClock(new Date())), 1000);
+    const t = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(t);
   }, []);
 
-  // Top-down floor order: Rooftop Sky Garden at top -> Floor 05 -> ... -> G The Commons at bottom
-  const sortedFloors = useMemo<BuildingFloor[]>(
-    () => [...floors].sort((a, b) => b.index - a.index),
-    [floors],
-  );
+  // Top-down, like a lobby directory: the roof first, the ground floor last.
+  const sortedFloors = useMemo<BuildingFloor[]>(() => [...floors].sort((a, b) => b.index - a.index), [floors]);
 
-  const agentsOnFloor = useMemo(() => {
-    const map = new Map<number, number>();
+  const agentsByFloor = useMemo(() => {
+    const map = new Map<number, RepoAgent[]>();
     for (const a of agents) {
-      map.set(a.location.floorIndex, (map.get(a.location.floorIndex) ?? 0) + 1);
+      const list = map.get(a.location.floorIndex) ?? [];
+      list.push(a);
+      map.set(a.location.floorIndex, list);
     }
     return map;
   }, [agents]);
@@ -89,72 +89,79 @@ export function TowerHud() {
         a.repo.name.toLowerCase().includes(q) ||
         a.displayName.toLowerCase().includes(q) ||
         a.runtime.toLowerCase().includes(q) ||
-        a.state.toLowerCase().includes(q),
+        STATE_WORDS[a.state].toLowerCase().includes(q),
     );
   }, [agents, search]);
 
   const codingCount = agents.filter((a) => a.state === 'working' || a.state === 'thinking').length;
+  const readyRuntimes = runtimes.filter((r) => r.available).map((r) => r.label);
 
   return (
-    <div className="sh-hud" aria-label="StackHouse HQ controls">
-      {/* Left Floating Floor Navigator */}
-      <nav className="sh-floor-nav" aria-label="Building floors">
-        <div className="sh-nav-brand">
-          <Building2 size={16} />
-          <div>
-            <strong>{companyName}</strong>
-            <span>{agents.length} Repo Agents · {codingCount} Coding</span>
-          </div>
-        </div>
+    <div className={`sh-hud ${selectedAgentId ? 'has-voice' : ''}`} aria-label={`${companyName} controls`}>
+      <nav className="sh-directory" aria-label="Floors">
+        <header className="sh-directory-head">
+          <h1>{companyName}</h1>
+          <p>
+            {agents.length} agents, {codingCount} coding now
+          </p>
+        </header>
 
         <button
           type="button"
-          className={`sh-floor-btn is-overview ${selectedFloorIndex === null ? 'is-active' : ''}`}
+          className="sh-floor is-all"
+          aria-pressed={selectedFloorIndex === null}
           onClick={() => selectFloor(null)}
         >
-          <span className="sh-floor-code">
-            <Layers size={12} />
+          <span className="sh-floor-num" aria-hidden="true">
+            ≡
           </span>
-          <span className="sh-floor-meta">
-            <strong>Full Tower Overview</strong>
-            <small>All {floors.length} levels cutaway</small>
+          <span className="sh-floor-name">
+            <strong>Whole building</strong>
+            <small>{floors.length} floors</small>
           </span>
         </button>
 
-        <div className="sh-floor-list">
+        <ol className="sh-floor-list">
           {sortedFloors.map((floor) => {
-            const count = agentsOnFloor.get(floor.index) ?? 0;
+            const here = agentsByFloor.get(floor.index) ?? [];
             const active = selectedFloorIndex === floor.index;
             return (
-              <button
-                key={floor.id}
-                type="button"
-                className={`sh-floor-btn ${active ? 'is-active' : ''}`}
-                onClick={() => selectFloor(floor.index)}
-              >
-                <span className="sh-floor-code" style={{ borderColor: floor.accentColor, color: floor.accentColor }}>
-                  {floor.code}
-                </span>
-                <span className="sh-floor-meta">
-                  <strong>{floor.name}</strong>
-                  <small>{floor.subtitle}</small>
-                </span>
-                {count > 0 && <span className="sh-floor-count">{count}</span>}
-              </button>
+              <li key={floor.id}>
+                <button
+                  type="button"
+                  className="sh-floor"
+                  aria-pressed={active}
+                  onClick={() => selectFloor(floor.index)}
+                  style={{ ['--floor-accent' as string]: floor.accentColor }}
+                >
+                  <span className="sh-floor-num">{floor.code}</span>
+                  <span className="sh-floor-name">
+                    <strong>{floor.name}</strong>
+                    <small>{floor.subtitle.split('·')[0].trim()}</small>
+                  </span>
+                  <span
+                    className="sh-floor-dots"
+                    aria-label={here.length ? `${here.length} agents: ${here.map((a) => STATE_WORDS[a.state]).join(', ')}` : 'Nobody here'}
+                  >
+                    {here.slice(0, MAX_DOTS).map((a) => (
+                      <i key={a.id} className={`sh-dot is-${a.state}`} />
+                    ))}
+                    {here.length > MAX_DOTS && <em>+{here.length - MAX_DOTS}</em>}
+                  </span>
+                </button>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </nav>
 
-      {/* Top-Right Clock, Day/Dusk/Night & Camera Toggles */}
-      <div className="sh-topbar">
-        <div className="sh-clock-chip">
-          <span className={`sh-conn-dot ${connected ? 'is-on' : ''}`} />
-          <span>{clockText}</span>
-          {demo && <span className="sh-demo-tag">DEMO</span>}
-        </div>
+      <div className="sh-strip">
+        <span className="sh-clock" title={connected ? 'Live' : 'Reconnecting…'}>
+          <i className={`sh-live ${connected ? 'is-on' : ''}`} aria-hidden="true" />
+          {formatClock(new Date(now))}
+        </span>
 
-        <div className="sh-segmented" role="group" aria-label="Lighting mode">
+        <div className="sh-seg" role="group" aria-label="Lighting">
           {(
             [
               ['day', 'Day', Sun],
@@ -165,181 +172,142 @@ export function TowerHud() {
             <button
               key={id}
               type="button"
-              className={lighting === id ? 'is-active' : ''}
+              aria-pressed={lighting === id}
               onClick={() => void setLighting(id)}
-              title={`Switch to ${label} lighting`}
+              aria-label={label}
+              title={label}
             >
-              <Icon size={13} /> {label}
+              <Icon size={15} />
             </button>
           ))}
         </div>
 
-        <div className="sh-segmented" role="group" aria-label="Camera mode">
+        <div className="sh-seg" role="group" aria-label="Camera">
           {(
             [
-              ['orbit', 'Orbit Cutaway', Eye],
-              ['follow', 'Follow Agent', UserCheck],
-              ['visitor', 'WASD Visitor', Footprints],
-            ] as Array<[CameraViewMode, string, typeof Eye]>
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              className={cameraMode === id ? 'is-active' : ''}
-              onClick={() => setCameraMode(id)}
-            >
-              <Icon size={13} /> {label}
+              ['orbit', 'Orbit'],
+              ['follow', 'Follow'],
+              ['visitor', 'Walk'],
+            ] as Array<[CameraViewMode, string]>
+          ).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={cameraMode === id} onClick={() => setCameraMode(id)}>
+              {label}
             </button>
           ))}
         </div>
 
-        <button
-          type="button"
-          className={`sh-tool-chip ${showPills ? 'is-active' : ''}`}
-          onClick={() => setShowPills(!showPills)}
-          title="Toggle floating agent status pills"
-        >
-          <Tag size={13} /> Pills
-        </button>
+        <div className="sh-seg" role="group" aria-label="Show">
+          <button type="button" aria-pressed={showPills} onClick={() => setShowPills(!showPills)} title="Name tags over people">
+            Names
+          </button>
+          <button type="button" aria-pressed={bloomEnabled} onClick={() => setBloomEnabled(!bloomEnabled)} title="Light glow">
+            Glow
+          </button>
+        </div>
 
         <button
           type="button"
-          className={`sh-tool-chip ${bloomEnabled ? 'is-active' : ''}`}
-          onClick={() => setBloomEnabled(!bloomEnabled)}
-          title="Toggle selective bloom post-processing"
-        >
-          <Sparkles size={13} /> Bloom
-        </button>
-
-        <button
-          type="button"
-          className="sh-tool-chip"
+          className="sh-icon"
           onClick={() => void syncGithub()}
           disabled={syncing}
-          title="Sync GitHub repositories"
+          aria-label="Refresh from GitHub"
+          title="Refresh from GitHub"
         >
-          <RefreshCw size={13} className={syncing ? 'sh-spin' : ''} /> Sync
+          <RefreshCw size={15} className={syncing ? 'sh-spin' : ''} />
         </button>
       </div>
 
-      {/* Right Collapsible Live Activity / Repo Feed (hides cleanly when AgentVoiceModal is open) */}
       {!selectedAgentId && (
-        <aside className={`sh-feed-panel ${feedOpen ? 'is-open' : 'is-collapsed'}`}>
+        <aside className={`sh-people ${feedOpen ? 'is-open' : 'is-closed'}`} aria-label="Agents and activity">
           <button
             type="button"
-            className="sh-feed-toggle"
+            className="sh-people-toggle"
             onClick={() => setFeedOpen(!feedOpen)}
-            aria-label={feedOpen ? 'Collapse feed' : 'Expand feed'}
+            aria-label={feedOpen ? 'Hide the agent list' : 'Show the agent list'}
+            aria-expanded={feedOpen}
           >
-            {feedOpen ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+            {feedOpen ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>
 
           {feedOpen && (
-            <div className="sh-feed-body">
-              <div className="sh-feed-tabs">
-                <button
-                  type="button"
-                  className={feedTab === 'repos' ? 'is-active' : ''}
-                  onClick={() => setFeedTab('repos')}
-                >
-                  <GitBranch size={13} /> Repos ({agents.length})
+            <div className="sh-people-body">
+              <nav className="sh-tabs" aria-label="List">
+                <button type="button" aria-pressed={feedTab === 'agents'} onClick={() => setFeedTab('agents')}>
+                  Agents <span className="sh-count">{agents.length}</span>
                 </button>
-                <button
-                  type="button"
-                  className={feedTab === 'activity' ? 'is-active' : ''}
-                  onClick={() => setFeedTab('activity')}
-                >
-                  <Activity size={13} /> Live Feed
+                <button type="button" aria-pressed={feedTab === 'activity'} onClick={() => setFeedTab('activity')}>
+                  Activity
                 </button>
-              </div>
+              </nav>
 
-              {feedTab === 'repos' ? (
+              {feedTab === 'agents' ? (
                 <>
-                  <div className="sh-search-box">
-                    <Search size={13} />
+                  <label className="sh-search">
+                    <Search size={14} aria-hidden="true" />
                     <input
-                      type="text"
+                      type="search"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Filter repos, agents, runtimes…"
+                      placeholder="Find a repo or person"
+                      aria-label="Find a repo or person"
                     />
-                  </div>
-                  <div className="sh-feed-list">
-                    {filteredAgents.map((agent) => {
-                      const floor = floors.find((f) => f.index === agent.location.floorIndex);
-                      return (
-                        <button
-                          key={agent.id}
-                          type="button"
-                          className="sh-repo-row"
-                          onMouseEnter={() => {
-                            const top = agent.repo.openIssues[0];
-                            const line = top
-                              ? `Hey, I'm ${agent.displayName} on ${agent.repo.name}. ${agent.repo.recentCommits.length} fixes shipped, ${agent.repo.openIssues.length} open starting with number ${top.number}. What should I note down?`
-                              : `Hey, I'm ${agent.displayName} on ${agent.repo.name}. Branch ${agent.repo.activeBranch} is green with zero open issues. What should we build next?`;
-                            void prefetchCloudVoice(line, agent.appearance.voiceId);
-                          }}
-                          onClick={() => selectAgent(agent.id)}
-                        >
-                          <div className="sh-repo-row-top">
+                  </label>
+                  <ul className="sh-list">
+                    {filteredAgents.map((agent) => (
+                      <li key={agent.id}>
+                        <button type="button" className="sh-person" onClick={() => selectAgent(agent.id)}>
+                          <span className="sh-person-top">
                             <strong>{agent.repo.name}</strong>
-                            <span className={`sh-pill-state is-${agent.state}`}>{agent.state}</span>
-                          </div>
-                          <div className="sh-repo-row-sub">
-                            <span>{agent.displayName} · {agent.runtime}</span>
-                            <span>{floor?.code ?? 'F' + agent.location.floorIndex}</span>
-                          </div>
-                          <div className="sh-repo-row-detail">{agent.location.activityLabel || agent.statusDetail}</div>
+                            <span className="sh-state">
+                              <i className={`sh-dot is-${agent.state}`} aria-hidden="true" />
+                              {STATE_WORDS[agent.state]}
+                            </span>
+                          </span>
+                          <span className="sh-person-sub">
+                            {agent.displayName}, floor {floors.find((f) => f.index === agent.location.floorIndex)?.code ?? agent.location.floorIndex}
+                          </span>
+                          {(agent.location.activityLabel || agent.statusDetail) && (
+                            <span className="sh-person-doing">{agent.location.activityLabel || agent.statusDetail}</span>
+                          )}
                         </button>
-                      );
-                    })}
-                  </div>
+                      </li>
+                    ))}
+                    {filteredAgents.length === 0 && <li className="sh-empty">No repo or person matches “{search}”.</li>}
+                  </ul>
                 </>
               ) : (
-                <div className="sh-feed-list">
-                  {events.length === 0 && <p className="sh-empty-note">Listening for agent activity…</p>}
-                  {events.map((ev) => (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      className="sh-event-row"
-                      onClick={() => selectAgent(ev.agentId)}
-                    >
-                      <div className="sh-event-head">
-                        <span className="sh-event-rt">{ev.runtime}</span>
-                        <time>{new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
-                      </div>
-                      <p>{ev.detail}</p>
-                    </button>
-                  ))}
-                </div>
+                <ul className="sh-list">
+                  {events.length === 0 && <li className="sh-empty">Nothing has happened yet. New work shows up here.</li>}
+                  {events.map((ev) => {
+                    const who = agents.find((a) => a.id === ev.agentId);
+                    return (
+                      <li key={ev.id}>
+                        <button type="button" className="sh-event" onClick={() => selectAgent(ev.agentId)}>
+                          <span className="sh-event-top">
+                            <strong>{who?.displayName ?? ev.runtime}</strong>
+                            <time dateTime={new Date(ev.timestamp).toISOString()}>{timeAgo(ev.timestamp, now)}</time>
+                          </span>
+                          <span className="sh-event-text">{ev.detail}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </div>
           )}
         </aside>
       )}
 
-      {/* Bottom-Left Runtime, Firebase Hybrid AI & Voice Health Bar */}
-      <footer className="sh-bottom-bar">
-        <span className="sh-bottom-chip is-ok" title="Firebase AI Logic On-Device Gemini Nano (ONLY_ON_DEVICE — Zero Cloud LLM Cost)">
-          Nano AI: <strong>ONLY_ON_DEVICE</strong>
-        </span>
-        <span className="sh-bottom-chip is-ok" title="Cloud Firestore multi-tab persistent cache + live sync">
-          Firestore: <strong>LIVE</strong>
-        </span>
-        <span className="sh-bottom-chip">
-          GitHub: <strong>{githubUser ?? 'Connecting…'}</strong>
-        </span>
-        {runtimes.map((rt) => (
-          <span key={rt.id} className={`sh-bottom-chip ${rt.available ? 'is-ok' : ''}`} title={rt.detail}>
-            {rt.label}
-          </span>
-        ))}
-        <span className="sh-bottom-chip is-ok" title="Zero-download Cloud Chirp3-HD Neural TTS with LRU cache + optional q8 offline Kokoro">
-          Voice: {voiceStatus.pocketTtsAvailable ? 'Pocket TTS (MLX)' : 'Chirp3-HD Instant (0 MB)'}
-        </span>
-        {cameraMode === 'visitor' && (
-          <span className="sh-bottom-chip is-hint">WASD move · Q/E floor elevation · Drag to look</span>
+      <footer className="sh-footline">
+        {cameraMode === 'visitor' ? (
+          <span>Walk with W A S D, change floor with Q and E, drag to look around.</span>
+        ) : (
+          <>
+            <span>{githubUser ? `GitHub: ${githubUser}` : 'Connecting to GitHub…'}</span>
+            {demo && <span>Demo data</span>}
+            {readyRuntimes.length > 0 && <span>Ready to code: {readyRuntimes.join(', ')}</span>}
+          </>
         )}
       </footer>
     </div>

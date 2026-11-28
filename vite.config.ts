@@ -7,6 +7,8 @@ const clientPort = Number(process.env.SWARM_CLIENT_PORT || 5317);
 
 export default defineConfig({
   root: 'client',
+  // `.env` / `.env.local` live at the repo root, next to `.env.example`; without this Vite only looks in client/.
+  envDir: '..',
   plugins: [react()],
   worker: {
     format: 'es',

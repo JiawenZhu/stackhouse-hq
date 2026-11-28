@@ -1,201 +1,126 @@
 # StackHouse HQ 🏢✨
 
-> **Turning every GitHub repository in your organization into an autonomous 3D engineer living in an open-front architectural cutaway tower—with strict on-device Gemini Nano (`firebase/ai` `ONLY_ON_DEVICE`) voice presenters, zero-download neural audio, live Markdown handoff logs synced to Cloud Firestore, and real coding agent execution.**
+> **Turning every GitHub repository in your organization into an autonomous 3D engineer living in an open-front architectural cutaway tower—paired with a modern building-wayfinding HUD, pick-your-voice 3D portrait calls powered by Firebase AI Logic (`PREFER_ON_DEVICE`), OPFS-cached neural speech (`Kokoro-82M`), live Markdown hand-off memory synced to Cloud Firestore, and real coding CLI execution (`Claude Code`, `Codex`, `Antigravity`).**
 
-Click any agent in the 7-floor 3D cutaway tower to glide the camera into a **studio 3D portrait conversation** powered by **Firebase AI Logic (`firebase/ai`)** and zero-download **Cloud Chirp3-HD / cached Kokoro-82M** voice synthesis. Each repository agent presents what has been **fixed vs. unfixed**, captures human intent cleanly into **`CONVERSATION_NOTES.md`** & **`ISSUES_LOG.md`** stored in **Cloud Firestore** with IndexedDB offline caching, and hands off actionable briefs (**`AGENT_BRIEF.md`**) to **Claude Code**, **Codex CLI**, **Antigravity**, and **Ollama / Gemma**.
+Click any agent in the 7-floor 3D cutaway tower to glide the camera into a **studio 3D portrait conversation** that loads voice, portrait WebGL, and Firebase AI **on demand**—zero unprompted 330 MB downloads on initial page load. Choose **Natural voice** (streamed with live progress and cached in OPFS across visits) or **Computer voice** (instant), review what has been **fixed vs. unfixed** in **`ISSUES_LOG.md`**, distill user intent cleanly into **`CONVERSATION_NOTES.md`** synced to **Cloud Firestore**, and **hand work directly to a real coding CLI**—seeing live step cards in the drawer and hearing the summary read back to you.
 
-**The Firebase + On-Device AI + 3D Agent Workflow**  
-🏢 GitHub Repos Become 3D Engineers → 🎙️ Click Agent & Talk via On-Device Gemini Nano (`ONLY_ON_DEVICE`) → 📝 Nano Presents Fixed vs. Unfixed & Saves `CONVERSATION_NOTES.md` → ☁️ Cloud Firestore Syncs Markdown Memory & Telemetry → 🤖 Real Coding Runtimes Execute Tasks & Walk Back to Their Desks
+**The Hybrid AI + Wayfinding + Coding CLI Workflow**  
+🏢 Building-Wayfinding 3D Cutaway Tower → 🎙️ Pick Natural or Computer Voice & Talk via Firebase AI Logic (`PREFER_ON_DEVICE`) → 📝 Markdown Replies & Live Notes (`CONVERSATION_NOTES.md` / `ISSUES_LOG.md`) → ☁️ Write-Only Cloud Firestore Telemetry & Offline Persistence → 🤖 Real Hand-Offs to Claude Code, Codex CLI, Antigravity & Ollama
 
 Built for the **#BuildHybridAI 2026 — Firebase Hybrid AI Hackathon**.
 
 ---
 
-## Visual Walkthrough: End-to-End 3D HQ, On-Device Nano & Markdown Handoff
+## Visual Walkthrough: Live on Firebase Hosting
 
-These captures showcase the complete live experience rendered in Chrome WebGL (`1440×900`, `N8AOPostPass` real-time ambient occlusion, `ACESFilmicToneMapping`, and selective bloom) running on **Firebase Hosting** (`https://stackhouse-hybrid-2026.web.app`).
+Every capture below was taken directly against **`https://stackhouse-hybrid-2026.web.app`** in Chrome WebGL (`1440×900`, `N8AOPostPass` ambient occlusion, `ACESFilmicToneMapping`, and selective bloom) with **0 page errors**.
 
-| **1. Full 7-Floor Architectural Cutaway (Day)** | **2. Vice-City Sunset Horizon (Dusk)** |
+| **1. Building-Wayfinding Overview (Day)** | **2. Vice-City Coastal Dusk & Skyline** |
 | :---: | :---: |
-| ![StackHouse HQ full 7-floor 3D cutaway office tower in Day lighting with sky dome and streetscape](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/01-full-tower-day.png) | ![StackHouse HQ in Dusk lighting with coral-violet GLSL sky dome and illuminated glass skyline towers](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/02-full-tower-dusk.png) |
-| Full tower overview in crisp daylight with N8AO shadows, granite plaza & parked cars. | Custom Rayleigh/Mie Dusk sky dome, warm interior bounce & lit skyline suites. |
+| ![StackHouse HQ full 7-floor 3D cutaway tower in Day lighting showing the clean white lobby directory HUD, per-floor agent status dots, quiet control strip, and Agents directory](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/01-full-tower-day.png) | ![StackHouse HQ in Dusk lighting with coral-violet GLSL sky dome, warm interior bounce lighting, and lit downtown skyscraper clusters](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/02-full-tower-dusk.png) |
+| Crisp daylight cutaway with left lobby directory, quiet control bar & `Agents (16)` list. | Procedural Rayleigh/Mie Dusk sky dome, warm studio bounce & lit skyline suites. |
 
 | **3. Selective Bloom Atmosphere (Night)** | **4. Rooftop Sky Garden Terrace** |
 | :---: | :---: |
-| ![StackHouse HQ in Night mode showing emissive bloom, lit rooftop signage, and plaza bollards](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/03-full-tower-night-bloom.png) | ![Rooftop Sky Garden featuring glowing STACKHOUSE HQ signage, string lights, planters, and walking agent](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/04-sky-garden-rooftop.png) |
-| Selective bloom glow on signage, string lights, streetlamps, bollards & LED taillights. | Rooftop Sky Garden with glowing HQ signage, planters & agent break terrace. |
+| ![StackHouse HQ in Night mode showing selective bloom across rooftop signage, string lights, plaza bollards, and LED vehicle lights](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/03-full-tower-night-bloom.png) | ![Rooftop Sky Garden featuring illuminated STACKHOUSE HQ signage, string lights, cedar planters, and relaxing agents](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/04-sky-garden-rooftop.png) |
+| Selective bloom glow on signage, string lights, bollards & taillights. | `R Sky Garden` terrace deck, cedar planters & illuminated HQ marquee. |
 
-| **5. Floor 05 — The Bridge (Org KPI Wall)** | **6. Floor 04 — The Lab (AI & R&D)** |
+| **5. Floor 05 — The Bridge (Executive KPI Wall)** | **6. Floor 04 — The Lab (AI & Voice R&D)** |
 | :---: | :---: |
-| ![Floor 05 The Bridge executive suite with walnut timber finishes and GitHub organization KPI wall display](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/05-the-bridge-kpi.png) | ![Floor 04 The Lab featuring AI architecture whiteboard, amphitheater stairs, and active coding desks](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/06-the-lab-ai.png) |
-| Flagship repos with live org metrics (`16 Repos`, `11 Open PRs`, `17 Open Issues`). | AI/ML/Voice R&D floor with glass review pod, whiteboard & wooden amphitheater. |
+| ![Floor 05 The Bridge walnut executive suite showing live GitHub organization KPI wall metrics](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/05-the-bridge-kpi.png) | ![Floor 04 The Lab featuring AI architecture whiteboard, wooden amphitheater seating, and glass review pod](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/06-the-lab-ai.png) |
+| Walnut executive floor displaying `16 Repos`, `11 Open PRs`, and `17 Open Issues`. | AI/ML & Voice R&D floor with whiteboard diagrams, glass pod & amphitheater. |
 
 | **7. Floor 03 — Ops Control (CI/CD Wall)** | **8. Floor 02 — The Studio & Spiral Slide** |
 | :---: | :---: |
-| ![Floor 03 Ops Control showing glare-free matte OLED telemetry monitor and multi-runtime agent desks](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/07-ops-control-telemetry.png) | ![Floor 02 The Studio with warm terracotta accent walls and curved spiral slide top entry](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/08-the-studio-slide.png) |
-| Anti-glare matte OLED telemetry wall displaying live runtime & CI checks per repo. | Frontend/Design floor featuring terracotta walls & curved multi-floor spiral slide. |
+| ![Floor 03 Ops Control showing glare-free matte OLED telemetry monitor and multi-runtime workstations](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/07-ops-control-telemetry.png) | ![Floor 02 The Studio featuring terracotta accent walls and curved copper spiral slide entry](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/08-the-studio-slide.png) |
+| Anti-glare matte OLED wall monitor tracking live CI checks, branches & runtimes. | Frontend & Product studio featuring terracotta walls & curved multi-floor slide. |
 
 | **9. Floor 01 — Rec Lounge & Live Banter** | **10. Ground Floor — The Commons & Plaza** |
 | :---: | :---: |
-| ![Floor 01 Rec Lounge with animated billiards pool game, ping-pong rally, and ambient agent speech bubbles](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/09-rec-lounge-games.png) | ![Ground Floor G The Commons artisan coffee bar, spiral slide landing, and clearcoat streetscape vehicles](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/10-the-commons-cafe.png) |
-| Autonomous idle agents play billiards/ping-pong with low-latency ambient banter bubbles. | Espresso bar, spiral slide landing pad, sculpted clearcoat cars & wet-sheen avenue. |
+| ![Floor 01 The Rec & Lounge showing billiards pool table, ping-pong rally, and idle agents](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/09-rec-lounge-games.png) | ![Ground Floor G The Commons artisan coffee bar, spiral slide landing pad, and clearcoat vehicles](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/10-the-commons-cafe.png) |
+| Idle engineers play billiards & ping-pong with contextual low-latency banter. | Artisan espresso bar, slide landing pad, clearcoat cars & textured avenue. |
 
-| **11. Real-Time Multi-Runtime Activity Feed** | **12. Click-to-Talk 3D Studio Portrait (Mateo)** |
+| **11. Wayfinding Activity Feed** | **12. Modern 3D Portrait Voice Drawer (Mateo)** |
 | :---: | :---: |
-| ![Right HUD Live Feed streaming Antigravity coding steps and cross-repo huddle behavior events](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/11-live-activity-feed.png) | ![Click-to-Talk Big 3D Portrait drawer for Mateo showing On-Device Gemini Nano, note logging, and Claude handoff](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/12-voice-portrait-mateo.png) |
-| Live WebSocket/HTTP-2 event stream tracking Antigravity, Claude, Codex & huddles. | Stylized 3D portrait with live viseme lip-sync, note capture & runtime dispatch. |
+| ![Right directory switched to Activity tab showing clean relative timestamps and runtime events](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/11-live-activity-feed.png) | ![Modernized white building-wayfinding voice drawer for Mateo with studio 3D portrait, waveform meter, note logging, and quick actions](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/12-voice-portrait-mateo.png) |
+| Clean chronological activity feed (*Coding*, *Thinking*, slide rides & runtime actions). | Studio 3D portrait, FFT level meter, quick suggestions, hold-to-talk & collapsible settings. |
 
 | **13. Live Editable `CONVERSATION_NOTES.md`** | **14. Live Editable `ISSUES_LOG.md`** |
 | :---: | :---: |
-| ![CONVERSATION_NOTES.md editor tab showing distilled user intent, action items, and Firestore save controls](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/13-markdown-conversation-notes.png) | ![ISSUES_LOG.md editor tab showing fixed commits, unfixed open issues, open PRs, and live runtime logs](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/14-markdown-issues-log.png) |
-| Nano automatically distills spoken/typed human intent into `CONVERSATION_NOTES.md`. | Real-time fixed vs. unfixed tracker compiled with `AGENT_BRIEF.md` on handoff. |
+| ![Notes tab displaying editable CONVERSATION_NOTES.md with one-click Save to disk and Firestore](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/13-markdown-conversation-notes.png) | ![Issues log tab displaying ISSUES_LOG.md with active branch, CI state, and open issues](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/14-markdown-issues-log.png) |
+| Live editable `CONVERSATION_NOTES.md` persisted to disk + Cloud Firestore (`Save`). | Real-time fixed vs. unfixed `ISSUES_LOG.md` compiled into `AGENT_BRIEF.md` on hand-off. |
 
-| **15. Character-Specific Expressive Rig (Maya)** | **Security & Zero-Download Readiness** |
+| **15. Character-Specific Expressive Rig (Maya)** | **Public Performance & Security Posture** |
 | :---: | :---: |
-| ![Maya 3D studio portrait with designer wireframe glasses, layered hair blades, and pool lounge backdrop](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/15-voice-portrait-maya.png) | ![Firebase AI Logic ONLY_ON_DEVICE + Firestore LIVE + 0 MB Instant Voice status bar](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/15-voice-portrait-maya.png) |
-| Unique per-agent procedural traits (glasses, hair blades, irises) + voice lip-sync. | Strict `ONLY_ON_DEVICE` Nano + `Firestore: LIVE` + zero-download `0 MB` voice. |
+| ![Maya 3D studio portrait with designer wireframe glasses, layered hair ribbon blades, Markdown conversation reply, and Floor 02 backdrop](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/15-voice-portrait-maya.png) | ![Maya portrait speaking live in the Studio while agents walk across Floor 02](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/15-voice-portrait-maya.png) |
+| Distinct per-agent portrait traits (glasses, hair blades, irises) & Markdown replies. | Zero cold-start model download, OPFS neural voice cache & write-only demo Firestore rules. |
 
 ---
 
-## 📸 Detailed Screenshot-by-Screenshot Breakdown
+## 📸 Screenshot-by-Screenshot Walkthrough
 
-Every capture above was automatically verified via Playwright (`0` page errors) across StackHouse HQ's live architecture:
-
-1. **`01-full-tower-day.png` — Architectural Cutaway Overview (Day):** Shows the complete 7-level open-front cutaway tower (`Sky Garden` down to `G The Commons`), granite sidewalk, asphalt crosswalk, botanical trees in stone planters, and floating glassmorphic HUD (left floor navigator, top Day/Dusk/Night & camera mode bar, right searchable repository list, bottom Firebase/runtime/voice status bar).
-2. **`02-full-tower-dusk.png` — Vice-City Coastal Dusk Atmosphere:** Switching to **Dusk** shifts the procedural GLSL sky shader (`CityBackdrop.tsx`) into a warm coral-to-violet sunset gradient, dims exterior sunlight while warming interior office fixtures (`PRESETS.dusk`), and lights up randomized suite clusters across the 64 instanced background skyscrapers.
-3. **`03-full-tower-night-bloom.png` — Night Selective Bloom & Lighting Rig:** **Night** mode showcases `SelectiveBloomPipeline` (`n8ao` + `postprocessing` `BloomEffect` + `ACESFilmicToneMapping`), making rooftop string lights, plaza bollards, LED vehicle DRLs/taillights, and floor server racks glow crisp and clean.
-4. **`04-sky-garden-rooftop.png` — Rooftop Sky Garden Terrace:** Focusing on `R Sky Garden` smoothly animates `TowerCameraRig` up to the illuminated **STACKHOUSE HQ** sign, string-lit outdoor decking, cedar planters, glass guardrails, and rooftop break deck where off-duty agents stroll past rising particle effects.
-5. **`05-the-bridge-kpi.png` — Floor 05 (`The Bridge`):** Executive/flagship repository floor finished in dark walnut timber and slate piers, featuring a large real-time CanvasTexture GitHub Organization KPI telemetry wall (`16 Repos`, `11 Open PRs`, `17 Open Issues`) and glass boardroom.
-6. **`06-the-lab-ai.png` — Floor 04 (`The Lab`):** AI/ML & Voice R&D department displaying the custom "Agent Architecture & Voice Pipeline" whiteboard wall, stepped wooden amphitheater seating, glass code-review pod, and researchers actively coding (`CODING` / `THINKING` status pills).
-7. **`07-ops-control-telemetry.png` — Floor 03 (`Ops Control`):** Backend/Infra/CLI department workstations arranged facing an anti-glare matte OLED wall monitor (`roughness: 0.85`) displaying live per-repo CI status, active branches, and coding runtimes (`claude`, `codex`, `antigravity`, `ollama`), alongside blinking server racks.
-8. **`08-the-studio-slide.png` — Floor 02 (`The Studio`):** Frontend/Product/Design studio featuring warm terracotta accent walls, indoor trees, collaborative huddle desks, and the polished curved copper **spiral slide entry** connecting down toward lower levels.
-9. **`09-rec-lounge-games.png` — Floor 01 (`The Rec & Lounge`):** When idle, agents autonomously pathfind via `shared/navGraph.ts` down staircases, elevators, or the spiral slide to play billiards and ping-pong while exchanging short repo-themed banter bubbles (*"Clean bank shot!"*, *"Nice rally, Julian!"*) without burning cloud LLM tokens.
-10. **`10-the-commons-cafe.png` — Ground Floor (`G The Commons`) & Streetscape:** Artisan marble coffee bar where agents grab espresso breaks beside the spiral slide landing mat, overlooking three sculpted `ExtrudeGeometry` clearcoat vehicles parked cleanly along the textured asphalt avenue.
-11. **`11-live-activity-feed.png` — Live Multi-Runtime Activity Feed:** Toggling the right sidebar from `Repos` to `Live Feed` surfaces chronological real-time telemetry across all coding runtimes (`ANTIGRAVITY` edits, `CLAUDE` tool calls, `CODEX` planning, and `BEHAVIOR` cross-repo huddles).
-12. **`12-voice-portrait-mateo.png` — Big 3D Studio Portrait & Nano Presenter (`Mateo`):** Clicking `JiawenZhu/careervivid` zooms into Floor 05 and opens the glassmorphic portrait drawer. `ExpressivePortrait.tsx` renders Mateo's stylized 3D bust and 512×512 live Bezier facial overlay synced to WebAudio vowel-formant visemes. Sending a user requirement triggers immediate note persistence into `CONVERSATION_NOTES.md`, while a fix request dispatches the task to `claude` with live confirmation badges.
-13. **`13-markdown-conversation-notes.png` — Live `CONVERSATION_NOTES.md` Inspector:** Switching to the **`NOTES.md`** tab reveals structured Markdown organized into **Distilled User Intent & Notes**, **Pending Action Items**, and the **Raw Human ↔ Nano Transcript**, complete with **`Save MD`** (syncing both disk and Cloud Firestore) and **`Fix via claude`** one-click handoff buttons.
-14. **`14-markdown-issues-log.png` — Live `ISSUES_LOG.md` Inspector:** Switching to **`ISSUES_LOG.md`** displays real repository health—active branch, CI state, Unfixed Open Issues (`#209`, `#214`), Open PRs (`#184`), Fixed & Shipped commits, and live Coding Agent Execution Logs—combined into `AGENT_BRIEF.md` upon dispatch.
-15. **`15-voice-portrait-maya.png` — Procedural Per-Agent Character Rigs (`Maya`):** Selecting `JiawenZhu/rodin-3d-studio` dynamically adapts the 3D portrait rig to Maya's appearance traits (feminine sculpted jawline, emerald iris palette, thin-wire designer glasses, long tapered 3D hair ribbon blades) and highlights her live agent walking past the billiards table in the background.
+1. **`01-full-tower-day.png` — Modern Wayfinding Overview (Day):** Renders the 7-level open-front cutaway building (`Sky Garden` down to `G The Commons`) paired with an architectural lobby directory (showing floor codes `R`–`G` and live agent state dots), quiet top strip (`9:17 PM`, `Day/Dusk/Night`, `Orbit/Follow/Walk`, `Names/Glow`, GitHub sync), searchable `Agents` list, and unobtrusive bottom status line.
+2. **`02-full-tower-dusk.png` — Coastal Dusk Horizon:** Switching lighting to **Dusk** shifts the procedural GLSL sky shader (`CityBackdrop.tsx`) into a twilight coral-violet sky while warming interior LEDs and lighting skyscraper suite bands.
+3. **`03-full-tower-night-bloom.png` — Night Selective Bloom:** **Night** highlights `n8ao` ambient occlusion and `postprocessing` selective bloom across rooftop festoon string lights, sidewalk bollards, vehicle headlights/taillights, and server racks.
+4. **`04-sky-garden-rooftop.png` — Rooftop Sky Garden (`R`):** Selecting a floor smoothly glides `TowerCameraRig` into `R Sky Garden` with cedar planters, glass guardrails, and illuminated **STACKHOUSE HQ** signage.
+5. **`05-the-bridge-kpi.png` — Executive Suite (`05 The Bridge`):** Dark walnut paneling and glass boardroom fronting the CanvasTexture KPI telemetry display (`16 Repos`, `11 Open PRs`, `17 Open Issues`).
+6. **`06-the-lab-ai.png` — AI & Voice R&D (`04 The Lab`):** Houses the Agent Architecture whiteboard, glass review pod, stepped wooden amphitheater stairs, and multi-monitor workstations.
+7. **`07-ops-control-telemetry.png` — Telemetry Center (`03 Ops Control`):** Engineered with anti-glare matte screens (`roughness: 0.85`) showing live branch, CI status, and coding runtime telemetry alongside blinking server racks.
+8. **`08-the-studio-slide.png` — Frontend Studio (`02 The Studio`):** Terracotta accent walls, botanical trees, collaborative desks, and the polished curved copper **spiral slide** connecting down through the building.
+9. **`09-rec-lounge-games.png` — Rec & Lounge (`01 The Rec & Lounge`):** Idle agents autonomously navigate down via `shared/navGraph.ts` to play billiards and ping-pong with contextual banter.
+10. **`10-the-commons-cafe.png` — Lobby & Streetscape (`G The Commons`):** Artisan espresso bar next to the spiral slide landing pad, looking out onto the granite sidewalk and three sculpted `ExtrudeGeometry` clearcoat cars.
+11. **`11-live-activity-feed.png` — Real-Time Wayfinding Activity Feed:** Switching the right drawer from `Agents` to `Activity` displays relative-time runtime updates (`Antigravity`, `Ollama`, celebrations, spiral slide rides, and repo reviews).
+12. **`12-voice-portrait-mateo.png` — On-Demand 3D Portrait & Voice Drawer (`Mateo`):** Opening an agent zooms to Floor 05 and lazy-loads `AgentVoiceModal.tsx` (`ExpressivePortrait.tsx` + voice engine + Firebase SDK only when needed). Mateo's drawer surfaces branch/CI health, `Conversation | Issues log | Notes` tabs, quick-action chips (`What's done, what's left?`, `Fix #209`, `Hand off to Claude Code`), a high-contrast `Hold to talk` CTA, and collapsible `Settings` (`Voice`, `Replies come from`, `Hand work to`).
+13. **`13-markdown-conversation-notes.png` — Editable `CONVERSATION_NOTES.md` (`Notes` Tab):** Displays live Markdown notes (`Distilled User Intent & Notes`, `Pending Action Items`, `Waiting for the next coding session`, and `Hand-off results`) with direct **Save** synchronization to disk and Cloud Firestore.
+14. **`14-markdown-issues-log.png` — Editable `ISSUES_LOG.md` (`Issues log` Tab):** Shows real repository state—active branch, CI status, unfixed issues, shipped fixes, and runtime logs—read automatically by coding agents during hand-offs.
+15. **`15-voice-portrait-maya.png` — Multi-Trait Character Portrait & Markdown Reply (`Maya`):** Selecting `JiawenZhu/rodin-3d-studio` renders Maya's tailored 3D studio rig (emerald irises, wireframe glasses, diamond-section hair blades) speaking a structured briefing while her character stands on Floor 02 beside the glass elevator.
 
 ---
 
 ## 💡 Inspiration
 
-Modern software engineering runs across a dozen terminals at once—**Claude Code** patching auth in one window, **Codex CLI** refactoring infrastructure in another, **Antigravity** debugging shaders in a third—leaving developers drowning in raw logs and forgotten voice ideas.
+Modern software engineering splits attention across dozens of parallel CLI sessions—**Claude Code** in one repo, **Codex CLI** in another, **Antigravity** in a third—making it easy to lose context on what is fixed vs. still broken.
 
-We asked: **What if every GitHub repository became an autonomous 3D engineer living inside a tangible architectural tower you can walk into, talk to by voice, and co-author structured Markdown briefs with on-device AI?**
-
-Instead of forcing developers to wait on gigabyte downloads or pay cloud LLM bills for every quick status check, **StackHouse HQ** puts **Firebase AI Logic (`ONLY_ON_DEVICE` Gemini Nano)**, **Cloud Firestore**, and **open-source WebGPU/neural speech** behind a 60 FPS 3D cutaway engineering studio.
+We built **StackHouse HQ** so every repository becomes an approachable engineer inside a 3D building you can walk into, talk to by voice, record requirements with in Markdown, and hand off real tasks to coding CLIs—designed to feel clean like architectural wayfinding signage and load instantaneously on the public web.
 
 ---
 
-## 🔄 How Firebase, On-Device Nano & StackHouse Work Together
+## 🔄 How It Works: Public-Site Speed, Hybrid AI & CLI Hand-Offs
 
-StackHouse HQ is engineered in **four progressive layers**:
+### Layer 1 — Zero Cold-Start Bloat & Pick-Your-Voice Audio
+- **Lazy-Loaded Portrait & Voice Engine (`client/src/hq/StackHouseApp.tsx`):** The 3D tower shell loads quickly by itself; `AgentVoiceModal`, `@huggingface/transformers`, `Kokoro-82M`, and Firebase AI Logic initialize **only when you click an agent**.
+- **Voice Chooser + OPFS Persistence (`client/src/voice/modelStore.ts`, `kokoroWorker.ts`):** Before speaking, visitors choose between:
+  - **Natural voice (`Kokoro-82M` WebGPU/WASM):** Downloads once with a live progress bar, stored cleanly in the browser's **Origin Private File System (OPFS)** (with a `.done` integrity marker and Cache Storage fallback) so subsequent visits load in seconds.
+  - **Computer voice:** Starts immediately at 0 MB download; clicking an agent also unlocks audio for iOS Safari inside the user gesture (`unlockAudio.ts`).
+- **Compressed Live State (`server/compressJson.ts`, `client/src/hq/hqStore.ts`):** `/api/hq/state` uses on-the-fly **brotli/gzip** compression (cutting demo state payloads from ~45 KB to ~10 KB), while background/hidden browser tabs automatically pause state polling.
 
-### Layer 1 — Strict On-Device Gemini Nano (`ONLY_ON_DEVICE`) & Zero-Download Voice
-- **Zero-Cost Local Presenter (`client/src/firebase/firebaseClient.ts`, `hybridAiService.ts`):** Uses `@firebase/ai` (`getAI` + `getGenerativeModel` configured with `InferenceMode.ONLY_ON_DEVICE`). On boot, `warmHybridAiStack()` checks `LanguageModel.availability()` in ~2ms **without triggering Chrome's 1.7 GB background download**—pre-warming an active session only when Gemini Nano is already installed, or immediately alerting the user when Nano isn't active in their browser.
-- **Zero-Download Neural Voice (`client/src/voice/speakers.ts`, `server/voice/voiceService.ts`):** Eliminates sluggish ~330 MB unprompted browser downloads. Agents speak immediately in ~180ms via **Cloud Chirp3-HD Neural TTS** (with client + server LRU audio caching) or `<15ms` zero-download browser SpeechSynthesis, while compact **`q8` (`86 MB`) Kokoro-82M WebGPU/WASM** activates automatically whenever already cached locally.
-- **60 FPS Stylized 3D Studio Portrait (`ExpressivePortrait.tsx`):** Drives eye blinks, gaze saccades, eyebrow emotion, and vowel-formant lip-sync (`jawOpen`, `lipRound`, `lipWide`) from WebAudio FFT bins (`AnalyserNode`).
+### Layer 2 — Firebase AI Logic (`PREFER_ON_DEVICE`) & Circuit-Breaked Resilience
+- **Hybrid Inference Pipeline (`client/src/firebase/firebaseClient.ts`, `hybridAiService.ts`):** Uses `@firebase/ai` (`InferenceMode.PREFER_ON_DEVICE`) to prefer Chrome's **on-device Gemini Nano** at `$0` cost when available, paired with the **Gemini Developer API (`GoogleAIBackend`)** with `thinkingConfig: { thinkingBudget: 0 }` so spoken replies arrive fast without exhausting output tokens.
+- **Session Circuit Breaker (`client/src/firebase/hybridMode.ts`):** Automatically stops redundant cloud calls for the rest of a session on permanent key/project errors and falls back seamlessly to **on-device Gemini Nano** or grounded server briefings with repo context baked directly into the first user turn.
 
-### Layer 2 — 3-File Markdown Handoff Memory + Cloud Firestore Sync
-- **Structured Human-to-Agent Handoff (`server/notes/repoNotesStore.ts`):** Every repository maintains three live Markdown documents persisted both to `.stackhouse/` on disk and synced to **Cloud Firestore** via **Zod schemas** (`shared/firebaseSchema.ts`):
-  1. `ISSUES_LOG.md` — Fixed commits, open issues, open PRs, CI health, and runtime logs.
-  2. `CONVERSATION_NOTES.md` — Nano-distilled user requirements (`[NOTE: ...]`), pending action items, and conversation transcript.
-  3. `AGENT_BRIEF.md` — Synthesized execution brief combining both Markdown files when handing off to a coding runtime.
-- **Offline-First Multi-Tab Persistence:** `initializeFirestore` uses `persistentLocalCache` + `persistentMultipleTabManager`, keeping notes editable even offline.
+### Layer 3 — Real Coding CLI Hand-Offs & Markdown Handoff Memory
+- **Voice-to-CLI Execution (`server/agents/handoff.ts`, `docs/voice-handoff.md`):** Asking an agent *"Go ahead"* or *"Ask Codex to…"* dispatches real non-interactive runs (`claude -p`, `codex exec` with workspace-write approval, `agy -p` with stream JSON) in the repository—streaming step cards into chat, resuming the same CLI session on follow-ups, queuing requests while busy, and reading the finished summary + PR link back aloud. (On the public Firebase demo workspace, hand-offs are safely simulated and tagged `demo`.)
+- **3-File Markdown Memory + Cloud Firestore (`server/notes/repoNotesStore.ts`, `shared/firebaseSchema.ts`):** Synchronizes `ISSUES_LOG.md`, `CONVERSATION_NOTES.md`, and `AGENT_BRIEF.md` alongside **Cloud Firestore** (`nam5`) with multi-tab IndexedDB persistence (`persistentMultipleTabManager`).
 
-### Layer 3 — Realistic 7-Level PBR Architectural Tower (`client/src/hq/scene/`)
-- **GTA-6 / ArchViz Post-Processing (`EnvironmentLighting.tsx`):** Pairs `N8AOPostPass` real-time screen-space ambient occlusion, `PCFSoftShadowMap`, `RoomEnvironment` PMREM reflections, and selective bloom across Day, Dusk, and Night presets.
-- **Living Urban Surroundings (`CityBackdrop.tsx`):** Renders a custom GLSL atmospheric sky dome, 1-draw-call `InstancedMesh` metropolitan skyline with aviation beacons, textured granite plaza, multi-tiered botanical trees, sculpted `ExtrudeGeometry` clearcoat cars, and animated avenue traffic.
-- **Multi-Floor NavGraph & Autonomous Idle Life (`shared/navGraph.ts`, `server/simulation/behaviorTree.ts`):** Agents climb staircases, ride the glass elevator, slide down the copper spiral slide, drink espresso, play pool/ping-pong, and walk back to their desks the instant a task dispatches.
-
-### Layer 4 — Multi-Runtime Coding Bridge & Cloud Run Backend
-- **Unified Runtime Normalization (`server/agents/`):** Streams lifecycle events from **Claude Code**, **Codex CLI**, **Antigravity** (`transcript.jsonl` tailer), and **Ollama / Gemma** into one real-time state stream (`/ws/hq` locally or HTTP/2 polling behind **Firebase Hosting** rewrites to **Cloud Run** `stackhouse-hq-api`).
+### Layer 4 — Security & Clean Modern UX
+- **Zero-Secret Vite Builds (`vite.config.ts`):** Configures `envDir: '..'` so builds read `.env.local` from the repo root cleanly without hardcoding keys in source.
+- **Write-Only Demo Visitor Data (`firestore.rules`):** Visitor transcripts, notes, dispatches, and telemetry in `workspaces/demo-hq` are write-only from browsers while backend Admin SDK reads remain intact.
+- **Architectural Wayfinding UI (`TowerHud.tsx`, `AgentVoiceModal.tsx`, `hq.css`):** Redesigned HUD & portrait drawer featuring clean high-contrast typography, floor status dots, Markdown chat rendering (`Markdown.tsx`), responsive mobile phone layout, and `Cache-Control: no-cache, no-store, must-revalidate` SPA HTML routing headers (`firebase.json`).
 
 ---
 
-## ☁️ Why Firebase Matters in StackHouse HQ
+## 🏗️ Architecture & Tech Stack
 
-- **Standardized On-Device AI (`firebase/ai`):** Cleanly encapsulates `InferenceMode.ONLY_ON_DEVICE` session creation and streaming behind Firebase's SDK while recording latency and turn telemetry.
-- **Structured Persistence (`Cloud Firestore`):** Stores hierarchical multi-tenant collections (`workspaces/{wsId}/agents/{agentId}/markdownDocs`, `conversations`, `dispatches`, and `telemetry`) guarded by schema-enforcing [`firestore.rules`](./firestore.rules) and composite [`firestore.indexes.json`](./firestore.indexes.json).
-- **Fast Global Hosting & Rewrites (`Firebase Hosting` + `Cloud Run`):** Serves optimized parallel Vite chunks (`vendor-three`, `vendor-postfx`, `vendor-firebase`, `vendor-icons`) with 1-year `immutable` cache headers and proxies `/api/**` directly to Node 24 Cloud Run.
-- **Security by Design:** Zero API keys or credentials exist anywhere in the public repository or git history—local config loads strictly from gitignored `.env.local` using referrer- and API-restricted browser credentials.
-
----
-
-## 🏗️ Architecture at a Glance
-
-```mermaid
-flowchart LR
-  subgraph Client["Browser Client (Three.js + R3F + WebGPU + Firebase Web SDK)"]
-    Tower["3D 7-Floor PBR Cutaway Tower\n(N8AO + Sky Dome + Skyline)"]
-    Portrait["Stylized 3D Studio Portrait\n(60 FPS Live FFT Lip-Sync)"]
-    NanoSDK["Firebase AI Logic (@firebase/ai)\nInferenceMode.ONLY_ON_DEVICE"]
-    Voice["Zero-Download Neural Voice\n(Chirp3-HD Cache / Cached Kokoro q8)"]
-    FSClient["Cloud Firestore SDK\n(Multi-Tab IndexedDB Offline Cache)"]
-  end
-
-  subgraph FirebaseCloud["Firebase & Google Cloud Platform"]
-    Firestore[("Cloud Firestore (nam5)\nworkspaces / agents / markdownDocs /\nconversations / telemetry")]
-    Hosting["Firebase Hosting CDN\n(Immutable Chunk Caching)"]
-    CloudRun["Cloud Run (stackhouse-hq-api)\nRepo Sync · Behavior Tree · Runtime Bridge"]
-  end
-
-  subgraph Runtimes["Coding Agent Runtimes"]
-    R1["Claude Code / Codex / Antigravity / Ollama"]
-  end
-
-  Portrait <--> Voice
-  Portrait <--> NanoSDK
-  NanoSDK -->|"Sync notes, turns & telemetry"| FSClient
-  FSClient <--> Firestore
-  Hosting -->|"Rewrites /api/**"| CloudRun
-  CloudRun <--> Firestore
-  CloudRun -->|"AGENT_BRIEF.md + ISSUES_LOG.md +\nCONVERSATION_NOTES.md"| R1
-```
-
-| Platform Layer | Stack & Verified Implementation |
+| Layer | Technology |
 | --- | --- |
-| **3D Studio Client** | React 19, TypeScript, Three.js / R3F, `@react-three/drei`, `n8ao` (`N8AOPostPass`), `postprocessing` bloom, Zustand, procedural GLSL Sky Dome & `ExpressivePortrait`. |
-| **On-Device AI & Voice** | `firebase/ai` (`ONLY_ON_DEVICE`), Chrome Prompt API pre-warmer, Google Cloud `Chirp3-HD` LRU TTS, opt-in/cache-only `Kokoro-82M q8` Web Worker, WebAudio FFT visemes. |
-| **Cloud Backend & Data** | Firebase Hosting, Cloud Firestore (`nam5`, strict `firestore.rules`, composite indexes, Zod schema), Node 24 Cloud Run (`stackhouse-hq-api`), **34 passing unit tests across 9 Vitest suites**. |
-
----
-
-## 🧗 Challenges We Ran Into
-
-1. **Preventing Multi-GB Cold-Start Downloads:** Triggering Chrome Prompt API or unquantized 330 MB Kokoro weights unprompted stalls first-time web users. We engineered a non-blocking availability probe (`warmHybridAiStack`) plus zero-download `Chirp3-HD` audio caching and opt-in `q8` Kokoro so the app feels instantaneous out of the box.
-2. **Eliminating Specular Screen Glare & Uncanny 3D Faces:** Replacing naive sphere primitives with a curvature-matched conformal `512×512` Bezier facial overlay + tapered diamond-cross-section hair ribbon blades made every portrait razor-sharp at 60 FPS, while tuning `roughness: 0.85` eliminated wall-monitor glare.
-3. **Secret Hygiene & Clean Git History:** When GitHub secret scanning flagged an auto-created browser key, we immediately disabled unused Cloud LLM APIs, permanently deleted the exposed key, replaced it with a referrer-locked Firestore-only key in gitignored `.env.local`, and scrubbed git history clean.
-
----
-
-## 🏆 Accomplishments We're Proud Of
-
-- **Full-Building 60 FPS Spatial Command Center:** Seamlessly renders 7 interactive architectural floors, 16 walking/working 3D agents, a downtown skyline, street traffic, and real-time `N8AO` ambient occlusion in one cohesive web experience.
-- **Practical Human-in-the-Loop Markdown Memory:** Spoken bug reports and human feedback never vanish—Nano captures crisp notes directly into `CONVERSATION_NOTES.md` alongside `ISSUES_LOG.md` so real coding agents execute the exact human intent.
-- **Zero-Secret Security Posture + Passing CI:** **34 passing automated unit tests** (`0.26s`), clean Node 24 Docker Cloud Run build, strict Firestore rules, and verified `0` leaked credentials across the entire repository.
-
----
-
-## 📚 What We Learned
-
-Designing for real-time spatial AI taught us that **speed of feedback defines perceived intelligence**: pairing lightweight on-device Nano sessions with pre-fetched neural audio cues and persistent Markdown memory creates an assistant that feels present inside your codebase—without sacrificing developer privacy or security.
-
----
-
-## 🚀 What's Next for StackHouse HQ
-
-- **Multi-User Multiplayer Engineering Floors:** Real-time presence avatars so distributed teammates can walk into each other's repository offices together.
-- **Voice-Triggered Diff Preview Theater:** Opening live interactive PR diffs on Floor 03 & Floor 05 wall screens during voice reviews.
-- **Custom Floor Blueprints via Firestore:** Persisting custom architectural themes, furniture layouts, and team department rosters per GitHub organization.
+| **3D Studio & Wayfinding HUD** | React 19, TypeScript, Three.js / R3F, `n8ao`, `postprocessing`, procedural GLSL Sky Dome, `ExpressivePortrait.tsx` (`512×512` conformal Bezier lip-sync & tapered hair blades) |
+| **Hybrid AI & Open Voice** | `@firebase/ai` (`PREFER_ON_DEVICE`, `GoogleAIBackend`), Chrome Gemini Nano, `Kokoro-82M` OPFS-cached Web Worker, Web Speech synthesis + AudioContext FFT visemes |
+| **Cloud & Backend** | Firebase Hosting, Cloud Firestore (`nam5`, strict `firestore.rules`, composite indexes), Node 24 Cloud Run (`stackhouse-hq-api`), `brotli`/`gzip` state API, **235 Vitest files (2,506 tests passing)** |
+| **Coding Runtimes** | Claude Code (`claude -p`), Codex (`codex exec`), Antigravity (`agy -p`), and local Ollama |
 
 ---
 
 ## 🌐 Try It Out: Live Firebase App & GitHub Repository
 
-- 🚀 **Live Firebase Public URL:** [https://stackhouse-hybrid-2026.web.app](https://stackhouse-hybrid-2026.web.app) *(Hosted on Firebase Hosting CDN + Cloud Run `stackhouse-hq-api` + Cloud Firestore)*
-- 💻 **Public GitHub Source Repository:** [https://github.com/JiawenZhu/stackhouse-hq](https://github.com/JiawenZhu/stackhouse-hq) *(MIT Licensed · Node 24 CI)*
-
-> **Tip for Chrome On-Device Gemini Nano:** Enable `chrome://flags/#optimization-guide-on-device-model` (**Enabled BypassPerfRequirement**) and `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` (**Enabled**) in Chrome 138+ desktop to experience 100% local `ONLY_ON_DEVICE` voice presenter conversations!
+- 🚀 **Live Firebase Public URL:** [https://stackhouse-hybrid-2026.web.app](https://stackhouse-hybrid-2026.web.app) *(Firebase Hosting CDN + Cloud Run `stackhouse-hq-api` + Cloud Firestore)*
+- 💻 **Public GitHub Repository:** [https://github.com/JiawenZhu/stackhouse-hq](https://github.com/JiawenZhu/stackhouse-hq) *(MIT Licensed)*

@@ -1,12 +1,18 @@
 /// <reference lib="webworker" />
 /**
- * Kokoro-82M open-source neural TTS worker (opt-in offline voice pack).
- * Uses compact `q8` quantized weights (~86 MB — 4x smaller and faster than fp32!)
- * so optional offline caching completes rapidly without impacting 60 FPS 3D rendering.
+ * Kokoro-82M open-source neural TTS worker (ported directly from CareerVivid).
+ * Runs off the main thread so the 60 FPS 3D cutaway tower never stutters.
+ * Uses fp32 on WebGPU (~330 MB, cached in Cache Storage) or q8 on WASM.
  */
+import { env } from '@huggingface/transformers';
 import { KokoroTTS } from 'kokoro-js';
+import { voiceModelCache } from './modelStore';
 
-export type KokoroDtype = 'q8' | 'fp32';
+// Keep the model on disk (OPFS) so it downloads once per browser; Cache Storage drops a file this big.
+env.useCustomCache = true;
+env.customCache = voiceModelCache;
+
+export type KokoroDtype = 'fp32' | 'q8';
 
 type Request =
   | { type: 'load'; dtype?: KokoroDtype }
@@ -18,16 +24,16 @@ let device = 'wasm';
 const load = (requested?: KokoroDtype) => {
   if (tts) return tts;
   const hasWebGpu = 'gpu' in self.navigator && Boolean((self.navigator as Navigator & { gpu?: unknown }).gpu);
-  // Default to compact `q8` (~86 MB instead of 330 MB) unless `fp32` is already cached on disk
-  const dtype: KokoroDtype = requested ?? 'q8';
-  const useGpu = hasWebGpu && dtype === 'fp32';
-  device = useGpu ? 'webgpu' : 'wasm';
+  const dtype: KokoroDtype = hasWebGpu && requested !== 'q8' ? 'fp32' : 'q8';
+  const onGpu = dtype === 'fp32';
+  device = onGpu ? 'webgpu' : 'wasm';
   let lastPercent = -1;
   tts = KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
     dtype,
-    device: useGpu ? 'webgpu' : 'wasm',
-    progress_callback: (p: { status?: string; progress?: number }) => {
-      if (p.status === 'progress' && typeof p.progress === 'number') {
+    device: onGpu ? 'webgpu' : 'wasm',
+    // Only the model weights report progress: the small config/tokenizer files would make the bar jump to 100%.
+    progress_callback: (p: { status?: string; progress?: number; total?: number }) => {
+      if (p.status === 'progress' && typeof p.progress === 'number' && (p.total ?? 0) > 5_000_000) {
         const percent = Math.floor(p.progress);
         if (percent !== lastPercent) {
           lastPercent = percent;

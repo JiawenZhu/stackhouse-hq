@@ -48,13 +48,13 @@ export const VOICE_OPTIONS: OpenVoiceOption[] = [
     gender,
     description: `Kyutai Pocket TTS · ${pitch}`,
   })),
-  ...KOKORO_VOICES.map(([voice, name, gender, accent]): OpenVoiceOption => ({
+  ...KOKORO_VOICES.map(([voice, name, gender, accent, grade]): OpenVoiceOption => ({
     id: `kokoro:${voice}`,
     provider: 'kokoro',
     voice,
-    name: `${name} (${accent} Neural)`,
+    name: `${name} (Kokoro)`,
     gender,
-    description: `Instant Chirp3-HD Cloud / Cached Kokoro-82M · ${accent}`,
+    description: `Kokoro-82M ONNX · ${accent} · grade ${grade}`,
   })),
   {
     id: 'system',

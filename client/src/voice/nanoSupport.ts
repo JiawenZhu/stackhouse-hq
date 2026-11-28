@@ -40,10 +40,9 @@ export async function checkNanoSupport(): Promise<NanoSupport> {
   );
   const lm = getBrowserLanguageModel();
   if (!lm) return { status: 'unsupported', speechRecognition };
-  const availability = await Promise.race([
-    lm.availability({ expectedInputs: english, expectedOutputs: english }).catch(() => 'unavailable'),
-    new Promise<string>((resolve) => setTimeout(() => resolve('unavailable'), 800)),
-  ]);
+  const availability = await lm
+    .availability({ expectedInputs: english, expectedOutputs: english })
+    .catch(() => 'unavailable');
   return { status: toNanoStatus(availability), speechRecognition };
 }
 

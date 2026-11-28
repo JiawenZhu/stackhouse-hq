@@ -1,17 +1,15 @@
 /**
- * Zero-Download Instant Hybrid Voice Engine & Real-Time FFT Lip-Sync Analyser.
+ * Open-source browser voice synthesis & real-time lip-sync analyser (ported from CareerVivid).
  *
- * Designed so users NEVER wait on a multi-hundred-MB voice download:
- * 1. **Instant Cloud Chirp3-HD Neural TTS (`/api/hq/voice/cloud-tts`)**: `0 MB` client download,
- *    ~180ms studio-grade voice synthesis with client + server LRU audio caching (<5ms repeat hits)
- *    and real WebAudio `AnalyserNode` vowel-formant visemes (`jawOpen`, `lipRound`, `lipWide`).
- * 2. **Cached / Opt-In On-Device Kokoro-82M (`q8` · 86 MB)**: Used automatically ONLY when already
- *    cached in browser `CacheStorage` (or explicitly requested for offline mode) — never auto-downloaded!
- * 3. **Zero-Latency Browser SpeechSynthesis Fallback**: Instant `<15ms` offline fallback if both
- *    network Cloud TTS (`2.4s` budget) and cached Kokoro are unavailable.
+ * - `pocket`: Kyutai Pocket TTS (100M, MLX on Apple Silicon) via `/api/hq/voice/local-tts`.
+ * - `kokoro`: Kokoro-82M ONNX neural TTS running locally in a Web Worker (`kokoroWorker.ts`).
+ * - `system`: Browser `speechSynthesis` immediate zero-latency fallback so agents are never silent.
  */
 
+import { hasStored } from './modelStore';
 import { findVoice } from './voiceCatalog';
+
+export { unlockAudio } from './unlockAudio';
 
 export interface VisemeFrame {
   /** Overall normalized RMS loudness (0..1). */
@@ -36,31 +34,15 @@ export interface Speaker {
 
 export const ZERO_VISEME: VisemeFrame = { level: 0, jawOpen: 0, lipRound: 0, lipWide: 0 };
 
-// Client-side LRU cache of decoded MP3 bytes so repeated greetings / status lines play in <2ms!
-const clientAudioByteCache = new Map<string, ArrayBuffer>();
-const rememberClientBytes = (key: string, bytes: ArrayBuffer) => {
-  if (clientAudioByteCache.has(key)) clientAudioByteCache.delete(key);
-  clientAudioByteCache.set(key, bytes.slice(0));
-  if (clientAudioByteCache.size > 120) {
-    const oldest = clientAudioByteCache.keys().next().value;
-    if (oldest) clientAudioByteCache.delete(oldest);
-  }
-};
-
-// ---------- System Voice Fallback (Zero Download, Offline Instant) ----------
+// ---------- System Voice Fallback ----------
 
 function pickSystemVoice(gender: 'Female' | 'Male' | ''): SpeechSynthesisVoice | undefined {
   if (typeof speechSynthesis === 'undefined') return undefined;
   const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
   const names =
     gender === 'Male'
-      ? ['Ava', 'Daniel', 'Alex', 'Aaron', 'Arthur', 'Google US English', 'Google UK English Male']
+      ? ['Daniel', 'Alex', 'Aaron', 'Arthur', 'Google UK English Male', 'Fred']
       : ['Samantha', 'Ava', 'Zoe', 'Allison', 'Google US English', 'Karen', 'Serena'];
-  // Prefer Enhanced / Premium / Natural voices first when installed on macOS / Chrome
-  for (const quality of ['Enhanced', 'Premium', 'Natural']) {
-    const hq = voices.find((v) => v.name.includes(quality) && names.some((n) => v.name.includes(n)));
-    if (hq) return hq;
-  }
   for (const name of names) {
     const v = voices.find((x) => x.name.includes(name) && x.lang === 'en-US') ?? voices.find((x) => x.name.includes(name));
     if (v) return v;
@@ -79,10 +61,7 @@ export class SystemSpeaker implements Speaker {
   private phase = 0;
 
   constructor(private preferredGender: 'Female' | 'Male' | '' = '') {
-    if (typeof speechSynthesis !== 'undefined') {
-      speechSynthesis.getVoices(); // warm voice list
-      speechSynthesis.cancel();
-    }
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   }
 
   say(text: string, onStart: () => void) {
@@ -108,11 +87,11 @@ export class SystemSpeaker implements Speaker {
           const watchdog = window.setTimeout(done, systemSentenceTimeoutMs(text));
           u.onstart = () => {
             onStart();
-            this.loudness = 0.44;
-            this.speakingUntil = performance.now() + Math.max(1500, text.length * 72);
+            this.loudness = 0.42;
+            this.speakingUntil = performance.now() + Math.max(1500, text.length * 75);
           };
           u.onboundary = () => {
-            this.loudness = 0.32 + Math.random() * 0.38;
+            this.loudness = 0.3 + Math.random() * 0.38;
             this.phase += 1.4;
             this.speakingUntil = Math.max(this.speakingUntil, performance.now() + 600);
           };
@@ -155,7 +134,7 @@ export class SystemSpeaker implements Speaker {
   }
 }
 
-// ---------- Kokoro-82M Opt-In Offline Engine (`q8` 86MB) ----------
+// ---------- Kokoro-82M WebGPU/WASM Engine ----------
 
 type WorkerReply =
   | { type: 'progress'; percent: number }
@@ -226,9 +205,18 @@ class KokoroEngine {
           }
         };
         worker.addEventListener('message', listener);
-        void this.cachedModel().then((inCache) => {
-          worker.postMessage({ type: 'load', dtype: inCache ?? 'q8' });
-        });
+        void evictStaleKokoroWeights()
+          .then(() => this.cachedModel())
+          .then(async (inCache) => [await voiceModelPlan(inCache), inCache] as const)
+          .then(([plan]) => {
+            if (!plan.dtype) {
+              worker.removeEventListener('message', listener);
+              this.loading = null;
+              reject(new Error('WebGPU or storage unavailable for Kokoro-82M'));
+              return;
+            }
+            worker.postMessage({ type: 'load', dtype: plan.dtype });
+          });
       });
     }
     return this.loading;
@@ -242,12 +230,12 @@ class KokoroEngine {
     return (await this.cachedModel()) !== null;
   }
 
-  async cachedModel(): Promise<'fp32' | 'q8' | null> {
+  async cachedModel(): Promise<'fp32' | null> {
+    if (await hasStored('model.onnx')) return 'fp32';
     try {
       if (typeof caches === 'undefined') return null;
       const keys = (await (await caches.open('transformers-cache')).keys()).map((request) => request.url);
       const kokoroFiles = keys.filter((url) => url.includes('Kokoro-82M'));
-      if (kokoroFiles.some((url) => url.includes('model_quantized') || url.includes('q8'))) return 'q8';
       if (kokoroFiles.some((url) => url.endsWith('/model.onnx'))) return 'fp32';
       return null;
     } catch {
@@ -255,20 +243,11 @@ class KokoroEngine {
     }
   }
 
-  /** Warm ONLY if weights are already present in CacheStorage (0 MB network traffic!). */
-  async warmIfCached(): Promise<boolean> {
-    if (this.device) return true;
-    const isCached = await this.cached();
-    if (!isCached) return false;
-    try {
-      await this.load();
-      return true;
-    } catch {
-      return false;
-    }
+  preload() {
+    void this.load().catch(() => undefined);
   }
 
-  synthesize(text: string, voice: string, speed = 1.03) {
+  synthesize(text: string, voice: string, speed = 1) {
     const id = this.nextId++;
     return new Promise<{ samples: Float32Array; sampleRate: number; ms: number }>((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
@@ -279,16 +258,29 @@ class KokoroEngine {
 
 export const kokoro = new KokoroEngine();
 
+export async function evictStaleKokoroWeights(): Promise<void> {
+  try {
+    if (typeof caches === 'undefined') return;
+    const cache = await caches.open('transformers-cache');
+    const requests = await cache.keys();
+    await Promise.all(
+      requests
+        .filter((req) => req.url.includes('Kokoro-82M') && req.url.endsWith('.onnx') && !req.url.endsWith('/model.onnx'))
+        .map((req) => cache.delete(req)),
+    );
+  } catch {
+    // cache unavailable
+  }
+}
+
 const FULL_MODEL_MIN_FREE_BYTES = 400 * 1024 * 1024;
-const hasWebGpu = () =>
-  typeof navigator !== 'undefined' &&
-  'gpu' in navigator &&
-  Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+/** Whether this browser can run the natural (Kokoro) voice. */
+export const hasWebGpu = () => typeof navigator !== 'undefined' && 'gpu' in navigator && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
 
 export async function voiceModelPlan(
-  inCache: 'fp32' | 'q8' | null = null,
+  inCache: 'fp32' | null = null,
   gpu: boolean = hasWebGpu(),
-): Promise<{ dtype: 'fp32' | 'q8' | null; freeBytes: number | null }> {
+): Promise<{ dtype: 'fp32' | null; freeBytes: number | null }> {
   let freeBytes: number | null = null;
   try {
     const estimate = await navigator.storage?.estimate?.();
@@ -296,17 +288,21 @@ export async function voiceModelPlan(
   } catch {
     // assume room
   }
+  try {
+    void navigator.storage?.persist?.();
+  } catch {
+    // not offered
+  }
   if (!gpu) return { dtype: null, freeBytes };
-  if (inCache === 'fp32' || inCache === 'q8') return { dtype: inCache, freeBytes };
+  if (inCache === 'fp32') return { dtype: 'fp32', freeBytes };
   const roomForFull = freeBytes === null || freeBytes >= FULL_MODEL_MIN_FREE_BYTES;
   return { dtype: roomForFull ? 'fp32' : null, freeBytes };
 }
 
 // ---------- Queued WebAudio Speaker with Live Viseme Extraction ----------
 
-// Tight 2.4s synthesis budget so a cold or offline network falls over to instant speech without delay!
-const SYNTHESIS_TIMEOUT_MS = 2_400;
-const RESUME_TIMEOUT_MS = 1_500;
+const SYNTHESIS_TIMEOUT_MS = 12_000;
+const RESUME_TIMEOUT_MS = 2_000;
 
 const within = <T,>(promise: Promise<T>, ms: number, what: string) =>
   new Promise<T>((resolve, reject) => {
@@ -367,8 +363,9 @@ export class QueuedAudioSpeaker implements Speaker {
           if (this.stopped || generation !== this.generation) return;
           if (this.ctx.state !== 'running') await within(this.ctx.resume(), RESUME_TIMEOUT_MS, 'Starting audio output');
           if (this.ctx.state !== 'running') throw new Error(`Audio output is ${this.ctx.state}`);
-        } catch {
+        } catch (err) {
           if (this.stopped || generation !== this.generation) return;
+          console.warn('[StackHouse Voice] Neural TTS failed; switching to fallback voice.', err);
           this.failedOver = true;
           return this.fallbackSpeaker().say(text, onStart);
         }
@@ -385,7 +382,9 @@ export class QueuedAudioSpeaker implements Speaker {
           onStart();
         });
       })
-      .catch(() => undefined);
+      .catch((err) => {
+        console.warn('[StackHouse Voice] Could not speak sentence:', err);
+      });
     return this.chain;
   }
 
@@ -406,6 +405,8 @@ export class QueuedAudioSpeaker implements Speaker {
     if (!this.playing.size) return ZERO_VISEME;
     const lvl = this.level();
     this.analyser.getByteFrequencyData(this.freqBuffer);
+    // Approximate vowel formants from FFT bins (sampleRate ~48kHz, bin ~93Hz):
+    // low (180-750Hz) -> lipRound/jaw, mid (750-2400Hz) -> jawOpen, high (2400-6000Hz) -> lipWide/fricatives
     const avg = (a: number, b: number) => {
       let s = 0;
       const end = Math.min(b, this.freqBuffer.length);
@@ -444,6 +445,9 @@ export class QueuedAudioSpeaker implements Speaker {
   }
 }
 
+const onDeviceFallback = (gender: 'Female' | 'Male' | '' = ''): Speaker =>
+  kokoro.device ? new KokoroSpeaker(gender === 'Male' ? 'am_puck' : 'af_heart') : new SystemSpeaker(gender);
+
 export class KokoroSpeaker extends QueuedAudioSpeaker {
   constructor(voice = 'af_heart', gender: 'Female' | 'Male' | '' = '') {
     super(
@@ -458,77 +462,25 @@ export class KokoroSpeaker extends QueuedAudioSpeaker {
   }
 }
 
-/**
- * Zero-download Cloud Chirp3-HD Neural Speaker with client-side LRU audio byte caching.
- * Falls back cleanly to cached Kokoro (if warm) or zero-latency Browser SpeechSynthesis.
- */
-export class CloudChirpSpeaker extends QueuedAudioSpeaker {
-  constructor(voice = 'am_puck', gender: 'Female' | 'Male' | '' = '') {
-    super(
-      async (text, ctx) => {
-        const key = `${voice}::${text.trim()}`;
-        const cachedBytes = clientAudioByteCache.get(key);
-        if (cachedBytes) {
-          return ctx.decodeAudioData(cachedBytes.slice(0));
-        }
-        const res = await fetch('/api/hq/voice/cloud-tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, voice }),
-        });
-        if (!res.ok) throw new Error(`Cloud TTS HTTP ${res.status}`);
-        const bytes = await res.arrayBuffer();
-        rememberClientBytes(key, bytes);
-        return ctx.decodeAudioData(bytes);
-      },
-      () => (kokoro.device ? new KokoroSpeaker(voice, gender) : new SystemSpeaker(gender)),
-    );
-  }
-}
-
-/** Pre-fetch and cache a short greeting sentence in the background so playback starts in <10ms! */
-export async function prefetchCloudVoice(text: string, voiceId: string): Promise<void> {
-  const option = findVoice(voiceId);
-  if (option.provider === 'system' || kokoro.device) return;
-  const key = `${option.voice}::${text.trim()}`;
-  if (clientAudioByteCache.has(key)) return;
-  try {
-    const res = await fetch('/api/hq/voice/cloud-tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice: option.voice }),
-    });
-    if (res.ok) {
-      rememberClientBytes(key, await res.arrayBuffer());
-    }
-  } catch {
-    // non-fatal prefetch
-  }
-}
-
-/**
- * Instant Hybrid Speaker:
- * - Uses cached on-device Kokoro-82M immediately if already resident in memory (0ms network).
- * - Otherwise uses zero-download Cloud Chirp3-HD Neural TTS (~180ms, 0 MB model download!)
- *   with automatic `<2.4s` failover to enhanced Browser SpeechSynthesis.
- */
 export class NaturalWhenReadySpeaker implements Speaker {
   private current: Speaker;
-  private usingLocalKokoro: boolean;
+  private natural: boolean;
   private pending = 0;
 
   constructor(private voice = 'af_heart', private gender: 'Female' | 'Male' | '' = '') {
-    this.usingLocalKokoro = Boolean(kokoro.device);
-    this.current = this.usingLocalKokoro
-      ? new KokoroSpeaker(voice, gender)
-      : new CloudChirpSpeaker(voice, gender);
+    this.natural = Boolean(kokoro.device);
+    this.current = this.natural ? new KokoroSpeaker(voice, gender) : new SystemSpeaker(gender);
+  }
+
+  get usingNaturalVoice() {
+    return this.natural;
   }
 
   say(text: string, onStart: () => void) {
-    if (!this.usingLocalKokoro && this.pending === 0 && kokoro.device) {
+    if (!this.natural && this.pending === 0 && kokoro.device) {
       this.current.stop();
       this.current = new KokoroSpeaker(this.voice, this.gender);
-      this.usingLocalKokoro = true;
+      this.natural = true;
     }
     this.pending += 1;
     return this.current.say(text, onStart).finally(() => {
@@ -550,6 +502,7 @@ export class NaturalWhenReadySpeaker implements Speaker {
   }
 }
 
+/** StackHouse Express proxy to CareerVivid's Kyutai Pocket TTS server. */
 export const LOCAL_TTS_ROUTE = '/api/hq/voice/local-tts';
 
 export class PocketSpeaker extends QueuedAudioSpeaker {
@@ -564,7 +517,7 @@ export class PocketSpeaker extends QueuedAudioSpeaker {
         if (!response.ok) throw new Error(`Pocket TTS failed: ${response.status}`);
         return ctx.decodeAudioData(await response.arrayBuffer());
       },
-      () => new CloudChirpSpeaker(gender === 'Male' ? 'am_puck' : 'af_heart', gender),
+      () => onDeviceFallback(gender),
     );
   }
 }
@@ -576,32 +529,6 @@ export function createSpeaker(voiceId: string): Speaker {
   if (option.provider === 'pocket') return new PocketSpeaker(option.voice, option.gender);
   if (option.provider === 'kokoro') return new NaturalWhenReadySpeaker(option.voice, option.gender);
   return new SystemSpeaker(option.gender);
-}
-
-export function unlockAudio() {
-  try {
-    if (typeof speechSynthesis !== 'undefined') {
-      if (speechSynthesis.paused) speechSynthesis.resume();
-      const silent = new SpeechSynthesisUtterance(' ');
-      silent.volume = 0;
-      speechSynthesis.speak(silent);
-    }
-  } catch {
-    // no speech synthesis
-  }
-  try {
-    const ctx = new AudioContext();
-    const source = ctx.createBufferSource();
-    source.buffer = ctx.createBuffer(1, 1, 22050);
-    source.connect(ctx.destination);
-    source.start();
-    void ctx.resume().catch(() => undefined);
-    window.setTimeout(() => {
-      void ctx.close().catch(() => undefined);
-    }, 1000);
-  } catch {
-    // no Web Audio
-  }
 }
 
 export const systemVoiceAvailable = () =>

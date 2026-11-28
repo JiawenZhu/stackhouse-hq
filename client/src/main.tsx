@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { useHqStore } from './hq/hqStore';
 
+// Dev-only handle on the store; imported lazily so the production entry chunk stays tiny.
 if (import.meta.env.DEV) {
-  (window as unknown as Record<string, unknown>).__stackhouseStore = useHqStore;
+  void import('./hq/hqStore').then(({ useHqStore }) => {
+    (window as unknown as Record<string, unknown>).__stackhouseStore = useHqStore;
+  });
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

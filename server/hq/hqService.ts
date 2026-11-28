@@ -79,6 +79,18 @@ export class StackHouseHqService {
       this.demo,
       () => this.agents,
       (ev) => this.applyAgentEvent(ev),
+      (agent, h) => {
+        void this.notes
+          .recordHandoff(agent.repo, {
+            runtime: h.runtime,
+            title: h.title,
+            status: h.status === 'running' ? 'failed' : h.status,
+            summary: h.summary ?? '',
+            prUrl: h.prUrl,
+          })
+          .then((bundle) => this.firestore.syncMarkdownBundle(agent, bundle, 'coding_agent'))
+          .catch(() => undefined);
+      },
     );
     this.bridge.start();
 
@@ -165,7 +177,7 @@ export class StackHouseHqService {
     if (idleAgents.length === 0) return;
     const picked = idleAgents[Math.floor(Math.random() * idleAgents.length)];
     const issue = picked.repo.openIssues[0]?.title ?? `Optimize ${picked.repo.name} module`;
-    void this.bridge.dispatchTask(picked, issue, `Work on: ${issue}`);
+    void this.bridge.dispatchTask(picked, issue, `Work on: ${issue}`, undefined, { track: false });
   }
 
   private onSimulationTick() {

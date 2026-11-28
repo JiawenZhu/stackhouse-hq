@@ -1,11 +1,8 @@
 // Top-level StackHouse 3D Multi-Floor GitHub Agent Headquarters application shell.
 
-import { Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { AgentVoiceModal } from '../components/AgentVoiceModal';
-import { warmHybridAiStack } from '../firebase/hybridAiService';
-import { prefetchCloudVoice } from '../voice/speakers';
 import { RiggedAvatar } from './avatars/RiggedAvatar';
 import { TowerHud } from './hud/TowerHud';
 import { useHqStore } from './hqStore';
@@ -14,6 +11,11 @@ import { FloorFacilities } from './scene/FloorFacilities';
 import { TowerCameraRig } from './scene/TowerCameraRig';
 import { TowerStructure } from './scene/TowerStructure';
 import './hq.css';
+
+// The voice chat (Kokoro TTS, speech recognition, Firebase AI Logic, the big portrait) loads only when someone opens
+// an agent, so first paint never downloads Firebase or the voice stack. Warmed in idle time after the tower shows.
+const loadVoiceModal = () => import('../components/AgentVoiceModal');
+const AgentVoiceModal = lazy(() => loadVoiceModal().then((m) => ({ default: m.AgentVoiceModal })));
 
 /** Lightweight 60 FPS telemetry probe exposing draw calls, triangles, and rolling FPS on window.__stackhouseStats. */
 function PerfTelemetry() {
@@ -59,26 +61,11 @@ export function StackHouseApp() {
 
   useEffect(() => connect(), [connect]);
 
-  // Speculatively pre-warm Firebase Hybrid AI + Firestore + top repo's opening voice clip during idle frames!
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void warmHybridAiStack();
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (agents.length === 0) return;
-    const first = agents[0];
-    const topIssue = first.repo.openIssues[0];
-    const opening = topIssue
-      ? `Hey, I'm ${first.displayName} on ${first.repo.name}. ${first.repo.recentCommits.length} fixes shipped, ${first.repo.openIssues.length} open starting with number ${topIssue.number}. What should I note down?`
-      : `Hey, I'm ${first.displayName} on ${first.repo.name}. Branch ${first.repo.activeBranch} is green with zero open issues. What should we build next?`;
-    const t = window.setTimeout(() => {
-      void prefetchCloudVoice(opening, first.appearance.voiceId);
-    }, 700);
-    return () => window.clearTimeout(t);
-  }, [agents.length]);
+    if (!loaded) return;
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 2000));
+    idle(() => void loadVoiceModal().catch(() => undefined));
+  }, [loaded]);
 
   // Press Escape to close the Click-to-Talk Big Avatar modal
   useEffect(() => {
@@ -140,13 +127,17 @@ export function StackHouseApp() {
 
       <TowerHud />
 
-      <AgentVoiceModal
-        agent={selectedAgent}
-        voiceStatus={voiceStatus}
-        onClose={() => selectAgent(null)}
-        onDispatchTask={dispatchTask}
-        onCelebrate={celebrateAgent}
-      />
+      {selectedAgent && (
+        <Suspense fallback={<div className="sh-loading-banner">Opening voice chat…</div>}>
+          <AgentVoiceModal
+            agent={selectedAgent}
+            voiceStatus={voiceStatus}
+            onClose={() => selectAgent(null)}
+            onDispatchTask={dispatchTask}
+            onCelebrate={celebrateAgent}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

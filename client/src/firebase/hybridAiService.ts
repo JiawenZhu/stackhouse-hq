@@ -1,6 +1,7 @@
-// Client-side Firebase AI Logic On-Device Inference (`ONLY_ON_DEVICE`) & Cloud Firestore Sync.
-// Strictly runs on-device Gemini Nano ONLY when already resident (`status === 'available'`) —
-// never triggers unprompted model downloads and never falls back to paid cloud LLMs.
+// Client-side Firebase AI Logic Hybrid Inference & Cloud Firestore synchronization service.
+// Executes `PREFER_ON_DEVICE` (Gemini Nano on-device -> Gemini 3.5 Flash-Lite cloud fallback),
+// streams tokens for real-time 3D lip-sync, tracks `InferenceSource` (`on_device` vs `in_cloud`),
+// and persists structured conversation turns, Markdown handoff docs, and routing telemetry to Firestore.
 
 import { collection, doc, increment, setDoc } from 'firebase/firestore';
 import {
@@ -13,8 +14,8 @@ import {
   type MarkdownHandoffDoc,
 } from '../../../shared/firebaseSchema';
 import type { NanoChatTurn, RepoAgent } from '../../../shared/hqTypes';
-import { checkNanoSupport, getBrowserLanguageModel, type NanoStatus } from '../voice/nanoSupport';
-import { createOnDeviceModel, getFirebaseAi, getFirebaseApp, getFirebaseDb } from './firebaseClient';
+import { createHybridModel, getFirebaseDb, HYBRID_CLOUD_MODEL, InferenceSource } from './firebaseClient';
+import { firebaseDisabledReason, getActiveHybridMode } from './hybridMode';
 
 export interface HybridStreamChunk {
   text: string;
@@ -24,91 +25,35 @@ export interface HybridStreamChunk {
   done?: boolean;
 }
 
-let activeHybridMode: HybridInferenceMode = 'only_on_device';
-let cachedNanoStatus: NanoStatus | null = null;
-let warmPromise: Promise<NanoStatus> | null = null;
-let persistentWarmSession: { destroy(): void } | null = null;
-
-export function getActiveHybridMode(): HybridInferenceMode {
-  return activeHybridMode;
-}
-
-export function setActiveHybridMode(mode: HybridInferenceMode): void {
-  activeHybridMode = mode;
-}
-
-export function getCachedNanoStatus(): NanoStatus | null {
-  return cachedNanoStatus;
-}
+export { getActiveHybridMode, setActiveHybridMode } from './hybridMode';
 
 /**
- * Instant zero-download startup check:
- * Probes `LanguageModel.availability()` in ~2ms WITHOUT triggering Chrome's 1.7 GB model download.
- * Only warms a persistent local session when Gemini Nano is ALREADY installed (`status === 'available'`).
+ * Stream a repository presenter/note-taker response via Firebase AI Logic Hybrid Inference (`firebase/ai`).
  */
-export function warmHybridAiStack(): Promise<NanoStatus> {
-  if (warmPromise) return warmPromise;
-  warmPromise = (async () => {
-    try {
-      getFirebaseApp();
-      getFirebaseDb();
-      getFirebaseAi();
-    } catch {
-      // ignore in headless/unit-test environments
-    }
-    const sup = await checkNanoSupport().catch(() => ({ status: 'unavailable' as NanoStatus }));
-    cachedNanoStatus = sup.status;
-
-    if (sup.status === 'available') {
-      const lm = getBrowserLanguageModel();
-      if (lm && !persistentWarmSession) {
-        try {
-          const english = [{ type: 'text', languages: ['en'] }];
-          persistentWarmSession = await Promise.race([
-            lm.create({ expectedInputs: english, expectedOutputs: english }),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-          ]);
-          if (!persistentWarmSession) cachedNanoStatus = 'unavailable';
-        } catch {
-          cachedNanoStatus = 'unavailable';
-        }
-      }
-    }
-    return cachedNanoStatus;
-  })();
-  return warmPromise;
-}
-
-/**
- * Stream a repository presenter/note-taker response strictly on-device (`ONLY_ON_DEVICE`)
- * when Gemini Nano is ready. Throws cleanly if Nano is not available so the caller can
- * immediately inform the user that Nano is currently inactive.
- */
-export async function* streamFirebaseOnDeviceChat(opts: {
+export async function* streamFirebaseHybridChat(opts: {
   agent: RepoAgent;
   systemPrompt: string;
   history: NanoChatTurn[];
+  mode?: HybridInferenceMode;
   signal?: AbortSignal;
 }): AsyncGenerator<HybridStreamChunk> {
-  const nanoStatus = cachedNanoStatus ?? (await warmHybridAiStack());
-  if (nanoStatus !== 'available') {
-    throw new Error(`On-device Gemini Nano is ${nanoStatus}`);
-  }
-
+  const mode = opts.mode ?? getActiveHybridMode();
   const startedAt = performance.now();
-  const model = createOnDeviceModel();
-  if (!model) {
-    throw new Error('Firebase client not configured; use direct Chrome LanguageModel');
-  }
+  const model = createHybridModel(mode, opts.systemPrompt);
 
+  // Build multi-turn Contents array; prepend concise repo system context on first user turn so
+  // both on-device Gemini Nano (`ChromeAdapter`) and in-cloud Gemini receive full repo grounding.
+  // The conversation opens with the agent's greeting, so the briefing goes on the first *user* turn (index 0 is a
+  // model turn): otherwise on-device Nano, which ignores inCloudParams.systemInstruction, answers as a generic bot.
   const recent = opts.history.slice(-10);
+  const firstUser = recent.findIndex((turn) => turn.role === 'user');
   const contents = recent.map((turn, idx) => ({
     role: turn.role === 'model' ? ('model' as const) : ('user' as const),
     parts: [
       {
         type: 'text' as const,
         text:
-          idx === 0 && turn.role === 'user'
+          idx === firstUser
             ? `${opts.systemPrompt}\n\nUser: ${turn.text}`
             : turn.text,
       },
@@ -120,41 +65,57 @@ export async function* streamFirebaseOnDeviceChat(opts: {
     opts.signal ? { signal: opts.signal } : undefined,
   );
 
+  let emittedSource: HybridInferenceSource =
+    mode === 'only_in_cloud' || mode === 'prefer_in_cloud' ? 'in_cloud' : 'on_device';
   let fullText = '';
+
   for await (const chunk of streamResult.stream) {
     if (opts.signal?.aborted) return;
+    if (chunk.inferenceSource === InferenceSource.ON_DEVICE) {
+      emittedSource = 'on_device';
+    } else if (chunk.inferenceSource === InferenceSource.IN_CLOUD) {
+      emittedSource = 'in_cloud';
+    }
     const piece = chunk.text();
     if (piece) {
       fullText += piece;
       yield {
         text: piece,
-        inferenceSource: 'on_device',
-        modelUsed: 'gemini-nano-on-device',
+        inferenceSource: emittedSource,
+        modelUsed: emittedSource === 'on_device' ? 'gemini-nano-on-device' : HYBRID_CLOUD_MODEL,
         latencyMs: Math.round(performance.now() - startedAt),
       };
     }
   }
 
-  await streamResult.response;
-  const latencyMs = Math.round(performance.now() - startedAt);
-  const lastUser = [...opts.history].reverse().find((t) => t.role === 'user')?.text ?? '';
+  const finalRes = await streamResult.response;
+  if (finalRes.inferenceSource === InferenceSource.ON_DEVICE) {
+    emittedSource = 'on_device';
+  } else if (finalRes.inferenceSource === InferenceSource.IN_CLOUD) {
+    emittedSource = 'in_cloud';
+  }
 
+  const latencyMs = Math.round(performance.now() - startedAt);
+  const modelUsed = emittedSource === 'on_device' ? 'gemini-nano-on-device' : HYBRID_CLOUD_MODEL;
+
+  // Fire-and-forget telemetry write to Firestore so judges can inspect live Hybrid AI routing!
+  const lastUser = [...opts.history].reverse().find((t) => t.role === 'user')?.text ?? '';
   void recordHybridTelemetryToFirestore({
     agentId: opts.agent.id,
     repoId: opts.agent.repoId,
-    mode: 'only_on_device',
-    source: 'on_device',
-    model: 'gemini-nano-on-device',
+    mode,
+    source: emittedSource,
+    model: modelUsed,
     latencyMs,
-    fallbackTriggered: false,
+    fallbackTriggered: mode === 'prefer_on_device' && emittedSource === 'in_cloud',
     promptChars: opts.systemPrompt.length + lastUser.length,
     replyChars: fullText.length,
   });
 
   yield {
     text: '',
-    inferenceSource: 'on_device',
-    modelUsed: 'gemini-nano-on-device',
+    inferenceSource: emittedSource,
+    modelUsed,
     latencyMs,
     done: true,
   };
@@ -173,10 +134,9 @@ export async function recordHybridTelemetryToFirestore(input: {
   replyChars: number;
   workspaceId?: string;
 }): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || firebaseDisabledReason()) return;
   try {
     const db = getFirebaseDb();
-    if (!db) return;
     const wsId = input.workspaceId ?? DEFAULT_WORKSPACE_ID;
     const now = Date.now();
     const eventId = `hyb-${now}-${Math.random().toString(36).slice(2, 7)}`;
@@ -194,22 +154,29 @@ export async function recordHybridTelemetryToFirestore(input: {
       timestamp: now,
     };
     await setDoc(doc(collection(db, FIRESTORE_PATHS.telemetry(wsId)), eventId), telDoc);
+
+    const statField =
+      input.source === 'on_device'
+        ? 'hybridStats.onDeviceTurns'
+        : input.source === 'in_cloud'
+          ? 'hybridStats.inCloudTurns'
+          : 'hybridStats.localGroundedTurns';
     await setDoc(
       doc(db, FIRESTORE_PATHS.workspace(wsId)),
       {
         workspaceId: wsId,
         companyName: 'StackHouse HQ',
         updatedAt: now,
-        'hybridStats.onDeviceTurns': increment(1),
+        [statField]: increment(1),
       },
       { merge: true },
     );
   } catch {
-    // Non-fatal
+    // Non-fatal if offline (queued by Firestore IndexedDB cache when possible)
   }
 }
 
-/** Persist a Human <-> On-Device Nano conversation turn to Cloud Firestore. */
+/** Persist a Human <-> Hybrid AI conversation turn to Cloud Firestore. */
 export async function recordConversationTurnToFirestore(input: {
   agentId: string;
   repoId: string;
@@ -223,10 +190,9 @@ export async function recordConversationTurnToFirestore(input: {
   latencyMs: number;
   workspaceId?: string;
 }): Promise<void> {
-  if (typeof window === 'undefined' || !input.humanText.trim() || !input.nanoText.trim()) return;
+  if (typeof window === 'undefined' || firebaseDisabledReason() || !input.humanText.trim() || !input.nanoText.trim()) return;
   try {
     const db = getFirebaseDb();
-    if (!db) return;
     const wsId = input.workspaceId ?? DEFAULT_WORKSPACE_ID;
     const now = Date.now();
     const turnId = `turn-${now}-${Math.random().toString(36).slice(2, 7)}`;
@@ -263,10 +229,9 @@ export async function syncMarkdownDocToFirestore(input: {
   updatedBy: MarkdownHandoffDoc['updatedBy'];
   workspaceId?: string;
 }): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || firebaseDisabledReason()) return;
   try {
     const db = getFirebaseDb();
-    if (!db) return;
     const wsId = input.workspaceId ?? DEFAULT_WORKSPACE_ID;
     const payload: MarkdownHandoffDoc = {
       docId: input.docId,
