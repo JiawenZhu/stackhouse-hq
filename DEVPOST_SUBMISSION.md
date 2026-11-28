@@ -109,9 +109,21 @@ We built **StackHouse HQ** so every repository becomes an approachable engineer 
 
 ---
 
-## 🏗️ Architecture & Tech Stack
+## ☁️ Why Firebase Matters in StackHouse HQ
 
-| Layer | Technology |
+In an autonomous multi-agent coding studio, local-only inference isn't enough across devices or public demo environments. **Firebase** connects **on-device intelligence** with **multi-tab offline persistence and cloud fallback**:
+- **Firebase AI Logic (`@firebase/ai`, `GoogleAIBackend`, `InferenceMode.PREFER_ON_DEVICE`):** Directly imported and invoked at runtime in [`client/src/firebase/firebaseClient.ts`](https://github.com/JiawenZhu/stackhouse-hq/blob/main/client/src/firebase/firebaseClient.ts) and [`client/src/firebase/hybridAiService.ts`](https://github.com/JiawenZhu/stackhouse-hq/blob/main/client/src/firebase/hybridAiService.ts). When Chrome's on-device **Gemini Nano** is available, replies stream locally at `$0` latency; on Safari, Firefox, mobile, or cloud browsers, Firebase seamlessly routes through the **Gemini Developer API** (`gemini-3.8-flash` with `thinkingBudget: 0`), while `hybridMode.ts` prevents stale key retries and preserves repo-grounded replies.
+- **Cloud Firestore (`nam5`) & Multi-Tab Offline Cache:** Stores workspaces, per-repo agent state, live editable Markdown docs (`ISSUES_LOG.md`, `CONVERSATION_NOTES.md`, `AGENT_BRIEF.md`), conversation turns, and Hybrid AI routing telemetry (`on_device` vs `in_cloud`). Multi-tab IndexedDB persistence (`persistentMultipleTabManager`) keeps notes responsive offline, while strict [`firestore.rules`](https://github.com/JiawenZhu/stackhouse-hq/blob/main/firestore.rules) keep demo visitor data write-only from browsers.
+- **Firebase Hosting CDN + Cloud Run (`stackhouse-hq-api`):** Serves parallel Vite vendor chunks with 1-year `immutable` caching alongside `no-cache` SPA HTML route headers and proxies `/api/**` to Node 24 Cloud Run with `brotli`/`gzip` compression.
+
+---
+
+## 🏗️ Architecture at a Glance
+
+![StackHouse HQ Architecture at a Glance: Browser client with 3D cutaway tower, OPFS WebGPU voice, and Firebase AI Logic on-device Gemini Nano connects to Firebase Hosting, Cloud Run, Cloud Firestore, and real coding agent CLIs](https://raw.githubusercontent.com/JiawenZhu/stackhouse-hq/main/docs/screenshots/architecture-at-a-glance.png)
+*On-device Gemini Nano and WebGPU speech run locally in the browser, while Firebase AI Logic (`PREFER_ON_DEVICE`), Cloud Firestore, Firebase Hosting, and Cloud Run bridge cloud fallback, persistent Markdown memory, and real coding CLI hand-offs (`Claude Code`, `Codex`, `Antigravity`, `Ollama`).*
+
+| Platform Layer | Stack & Verified Implementation |
 | --- | --- |
 | **3D Studio & Wayfinding HUD** | React 19, TypeScript, Three.js / R3F, `n8ao`, `postprocessing`, procedural GLSL Sky Dome, `ExpressivePortrait.tsx` (`512×512` conformal Bezier lip-sync & tapered hair blades) |
 | **Hybrid AI & Open Voice** | `@firebase/ai` (`PREFER_ON_DEVICE`, `GoogleAIBackend`), Chrome Gemini Nano, `Kokoro-82M` OPFS-cached Web Worker, Web Speech synthesis + AudioContext FFT visemes |
@@ -120,7 +132,44 @@ We built **StackHouse HQ** so every repository becomes an approachable engineer 
 
 ---
 
+## 🧗 Challenges We Ran Into
+
+1. **Eliminating Cold-Start Model Downloads on the Public Web:** Initially, visiting the web app kicked off ~330 MB of unprompted voice model weights immediately on page load. We lazy-loaded the voice/portrait/Firebase modules inside `AgentVoiceModal.tsx` (`StackHouseApp.tsx`), added a pre-call **Natural (OPFS-cached) vs. Computer (instant)** chooser, and cached Kokoro chunks in the browser's Origin Private File System (`modelStore.ts`) so visitors only download once per browser.
+2. **Preventing Empty Cloud Replies & Stale Session Retries:** Gemini Developer API thinking tokens counted against the 240-token spoken output budget and could truncate replies. Setting `thinkingConfig: { thinkingBudget: 0 }` and adding a permanent-error circuit breaker (`hybridMode.ts`) kept voice responses snappy and reliable even when keys are restricted or absent.
+3. **Real CLI Hand-Offs Without Shell Fragility:** Streaming live step cards back into the voice chat required clean JSON-stream parsers across `claude -p`, `codex exec` (updating away from removed `--full-auto`), and `agy -p`, plus queued follow-up handling (`server/agents/handoff.ts`).
+
+---
+
+## 🏆 Accomplishments We're Proud Of
+
+- **Building-Wayfinding 3D Command Center:** Transformed raw git/CI logs into a 7-floor architectural cutaway tower with a clean lobby directory, live per-floor agent status dots, and crisp animated 3D portraits at 60 FPS.
+- **Practical Human-in-the-Loop Markdown Memory:** Spoken requirements and real CLI hand-off summaries automatically flow into `CONVERSATION_NOTES.md`, `ISSUES_LOG.md`, and `AGENT_BRIEF.md`—synced across disk and Cloud Firestore.
+- **Zero-Secret Hygiene & Full Test Coverage:** Clean root `envDir: '..'` secret handling, write-only demo Firestore visitor rules, **235 Vitest files (2,506 tests passing)**, and live production deployment on Firebase + Cloud Run.
+
+---
+
+## 📚 What We Learned
+
+Designing for real-time hybrid AI showed us that **first-second responsiveness defines trust**: deferring heavy AI/WebGPU initialization until clicked, picking voices upfront, and pairing on-device Gemini Nano with fast non-thinking cloud fallback lets visitors start conversing immediately on any device.
+
+---
+
+## 🚀 What's Next for StackHouse HQ
+
+- **Multi-User Engineering Floors:** Shared real-time presence so teams can walk through repository floors together and co-review PRs by voice.
+- **Voice-Triggered Diff Theater:** Opening live interactive PR diffs directly on Floor 03 & Floor 05 wall screens.
+- **Custom Firestore Floor Blueprints:** Saving organization-specific floor layouts, department themes, and custom repo agent traits in Firestore.
+
+---
+
+## 📦 Built for #BuildHybridAI 2026 (MIT Open Source)
+
+- **Foundation & New Work Built During Submission Period:** StackHouse HQ builds upon the MIT-licensed [`leonvanzyl/cubefarm`](https://github.com/leonvanzyl/cubefarm) multi-agent 3D simulation core (`MIT` [`LICENSE`](https://github.com/JiawenZhu/stackhouse-hq/blob/main/LICENSE)), adding the entire **7-floor architectural cutaway tower (`client/src/hq/`)**, **sculpted 3D studio portraits (`ExpressivePortrait.tsx`)**, **Firebase AI Logic Hybrid Inference SDK (`@firebase/ai` `PREFER_ON_DEVICE`)**, **Cloud Firestore schema/rules/offline persistence**, **OPFS-cached WebGPU voice chooser**, **3-file Markdown hand-off memory**, **building-wayfinding HUD**, and **real coding CLI hand-off engine**.
+- **License & Source:** Publicly open-sourced under the MIT License at [https://github.com/JiawenZhu/stackhouse-hq](https://github.com/JiawenZhu/stackhouse-hq).
+
+---
+
 ## 🌐 Try It Out: Live Firebase App & GitHub Repository
 
 - 🚀 **Live Firebase Public URL:** [https://stackhouse-hybrid-2026.web.app](https://stackhouse-hybrid-2026.web.app) *(Firebase Hosting CDN + Cloud Run `stackhouse-hq-api` + Cloud Firestore)*
-- 💻 **Public GitHub Repository:** [https://github.com/JiawenZhu/stackhouse-hq](https://github.com/JiawenZhu/stackhouse-hq) *(MIT Licensed)*
+- 💻 **Public GitHub Repository:** [https://github.com/JiawenZhu/stackhouse-hq](https://github.com/JiawenZhu/stackhouse-hq) *(MIT Licensed · Includes full source, Cloud Run Dockerfile & Vite Firebase config)*

@@ -77,6 +77,8 @@ Captured directly against **`https://stackhouse-hybrid-2026.web.app`** in Chrome
 
 ## Architecture & Firebase Hybrid AI Flow
 
+![StackHouse HQ Architecture at a Glance](./docs/screenshots/architecture-at-a-glance.png)
+
 ```mermaid
 flowchart LR
   subgraph Client["Browser Client (Three.js + R3F + WebGPU + Firebase Web SDK)"]
