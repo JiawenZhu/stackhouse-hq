@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-server
+.git
+.github
+.swarm-home
+.swarm-home-*
+.firebase
+playwright-report
+test-results
+*.log
+client
+tests
+e2e
+docs

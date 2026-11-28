@@ -1,20 +1,13 @@
 import { lazy, Suspense } from 'react';
-import { useMode } from './pocket/mode';
-import { Captions, LiveRegions } from './ui/CaptionStrip';
-import { ConfirmDialog } from './ui/Confirm';
 
-// Each loads only when it's shown: a phone in pocket mode never fetches three.js.
-const Office = lazy(() => import('./Office'));
-const Pocket = lazy(() => import('./pocket/Pocket'));
+const StackHouseApp = lazy(() => import('./hq/StackHouseApp').then((m) => ({ default: m.StackHouseApp })));
+const LegacyOffice = lazy(() => import('./Office'));
 
 export function App() {
-  const mode = useMode((s) => s.mode);
+  const legacy = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1';
   return (
-    <>
-      <Suspense fallback={<div className="app-loading">Loading the office…</div>}>{mode === 'pocket' ? <Pocket /> : <Office />}</Suspense>
-      <ConfirmDialog />
-      <Captions />
-      <LiveRegions />
-    </>
+    <Suspense fallback={<div className="sh-loading-banner">Loading StackHouse HQ…</div>}>
+      {legacy ? <LegacyOffice /> : <StackHouseApp />}
+    </Suspense>
   );
 }

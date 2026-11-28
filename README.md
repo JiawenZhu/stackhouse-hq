@@ -1,168 +1,148 @@
-# ✻ cubefarm
+# StackHouse HQ — 3D Multi-Floor Hybrid AI GitHub Agent Tower
 
-A cartoon 3D office where a team of AI coding agents works through your GitHub issues. You walk the floors, look over their shoulders and watch their pull requests get tested and merged.
+[![Live Demo on Firebase](https://img.shields.io/badge/Live_App-stackhouse--hybrid--2026.web.app-FFCA28?logo=firebase&logoColor=black)](https://stackhouse-hybrid-2026.web.app)
+[![Firebase AI Logic](https://img.shields.io/badge/Firebase_AI_Logic-On--Device_Gemini_Nano_(ONLY__ON__DEVICE)-4285F4?logo=googlecloud&logoColor=white)](https://firebase.google.com/docs/ai-logic)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](./LICENSE)
 
-Every agent is a real coding agent, **Claude Code, Codex or OpenCode**, running in a terminal of its own on your machine with your logins, settings, skills and MCP servers. Run the whole team on one, or give each agent its own. The office hands out the work, has every pull request reviewed and tested in a real browser, and merges what passes.
+> Built for the **#BuildHybridAI 2026 — Firebase Hybrid AI Hackathon**.  
+> **Live Public URL:** https://stackhouse-hybrid-2026.web.app  
+> **GitHub Repository:** https://github.com/JiawenZhu/stackhouse-hq
 
-## Get started
+**StackHouse HQ** transforms your GitHub organization into a **realistic, open-front 3D architectural cutaway tower** where **1 GitHub Repository = 1 Autonomous 3D Engineer Agent** living and working across 7 specialized floors.
 
-```bash
-npx cubefarm
+Click any agent in the building to glide the camera into a **studio 3D portrait voice call** powered by **Firebase AI Logic Hybrid Inference (`firebase/ai`)** + **WebGPU Open-Source Voice (`Kokoro-82M`)**. Your on-device **Gemini Nano** presenter briefs you on what has been fixed vs. what is still unfixed, records structured notes from your conversation into **`CONVERSATION_NOTES.md`** & **`ISSUES_LOG.md`** (persisted in **Cloud Firestore** with IndexedDB offline caching), and hands off actionable engineering briefs (`AGENT_BRIEF.md`) to real coding runtimes (**Claude Code**, **Codex**, **Antigravity**, and **Ollama**).
+
+---
+
+## Architecture & Firebase Hybrid AI Flow
+
+```mermaid
+flowchart LR
+  subgraph Client["Browser Client (Three.js + R3F + WebGPU + Firebase Web SDK)"]
+    Tower["3D 7-Floor PBR Cutaway Tower\n(N8AO + Sky Dome + Skyline)"]
+    Voice["Open-Source Voice Cascade\n(Semantic VAD + Kokoro-82M WebGPU)"]
+    Portrait["Stylized 3D Studio Portrait\n(60 FPS Live Viseme Lip-Sync)"]
+    HybridSDK["Firebase AI Logic (@firebase/ai)\nInferenceMode.PREFER_ON_DEVICE"]
+    LocalNano["On-Device Gemini Nano\n(ChromeAdapter · $0 Cost · 0ms Net)"]
+    FSClient["Cloud Firestore SDK\n(Multi-Tab IndexedDB Offline Cache)"]
+  end
+
+  subgraph Cloud["Google Cloud & Firebase (stackhouse-hybrid-2026)"]
+    CloudGemini["Cloud Gemini 3.8 Flash & 3.8 Flash Live\n(AgentPlatformBackend Fallback)"]
+    Firestore[("Cloud Firestore (nam5)\nworkspaces / agents / markdownDocs /\nconversations / telemetry")]
+    Hosting["Firebase Hosting CDN\n(Immutable Chunk & WASM Caching)"]
+    CloudRun["Cloud Run (stackhouse-hq-api)\nRepo Sync · Behavior Tree · Runtime Bridge"]
+  end
+
+  subgraph Runtimes["Coding Agent Runtimes"]
+    Claude["Claude Code"]
+    Codex["Codex CLI"]
+    AGY["Antigravity"]
+    Ollama["Local Gemma / Ollama"]
+  end
+
+  Voice --> HybridSDK
+  HybridSDK -->|"1. Available locally"| LocalNano
+  HybridSDK -->|"2. Seamless fallback"| CloudGemini
+  LocalNano --> Portrait
+  CloudGemini --> Portrait
+  HybridSDK -->|"Sync notes, turns & routing telemetry"| FSClient
+  FSClient <--> Firestore
+  Hosting -->|"Rewrites /api/**"| CloudRun
+  CloudRun <--> Firestore
+  CloudRun -->|"AGENT_BRIEF.md +\nISSUES_LOG.md +\nCONVERSATION_NOTES.md"| Claude & Codex & AGY & Ollama
 ```
 
-That's it. cubefarm checks your machine, starts the office and opens it in your browser. The first time, `npx` asks whether to install cubefarm: say yes.
+---
 
-### What you need
+## Key Features
 
-- **Node.js 22 or newer**: [nodejs.org](https://nodejs.org)
-- **git**
-- **The GitHub CLI**, signed in: install it from [cli.github.com](https://cli.github.com), then run `gh auth login`
-- **Claude Code, signed in**: it comes with cubefarm, so there's nothing to install. Run `npx cubefarm login` once to sign in with your Claude subscription. It's the default coding agent, and the CEO always runs on it.
-- **Codex or OpenCode** (optional): if you have them installed and signed in, any agent can run them instead (see [Coding agents](#coding-agents)).
-- **Google Chrome**, for agents that test your app in a browser.
+### 1. Zero-Cost On-Device Gemini Nano (`firebase/ai` `ONLY_ON_DEVICE`)
+Implemented in [`client/src/firebase/firebaseClient.ts`](./client/src/firebase/firebaseClient.ts), [`client/src/firebase/hybridAiService.ts`](./client/src/firebase/hybridAiService.ts), and [`client/src/voice/nanoBrain.ts`](./client/src/voice/nanoBrain.ts):
+- Uses `getGenerativeModel(ai, { mode: InferenceMode.ONLY_ON_DEVICE, ... })` to execute 100% locally via Chrome's built-in **Gemini Nano** at **$0 cloud token cost** and **0ms network latency**, with zero unprompted multi-GB downloads.
+- If Gemini Nano is not active in the user's browser, StackHouse immediately informs the user without stalling or falling back to paid cloud LLMs, while still saving notes to `CONVERSATION_NOTES.md` and supporting direct coding agent handoffs.
+- **Security by Design:** Zero API keys or tokens are stored in source code or `.env.example`. Configure local Firebase client credentials exclusively in gitignored `.env.local`.
+- **Per-Turn Routing Telemetry:** Reads `chunk.inferenceSource` / `response.inferenceSource` (`on_device` vs `in_cloud`) and logs latency, character counts, and fallback events to `workspaces/{wsId}/telemetry/{eventId}` in Cloud Firestore.
 
-It runs on Windows, macOS and Linux. Not sure you're ready? `npx cubefarm doctor` checks all of it.
+### 2. Presenter + Note-Taker & 3-File Markdown Handoff Memory
+Instead of losing spoken bug reports in ephemeral chat, Nano acts as each repository's **Presenter & Note-Taker** ([`server/notes/repoNotesStore.ts`](./server/notes/repoNotesStore.ts)):
+- **`ISSUES_LOG.md`** — Tracks Fixed & Shipped commits, Unfixed / Open GitHub Issues, Open PRs, CI status, and coding runtime execution logs.
+- **`CONVERSATION_NOTES.md`** — Captures distilled human intent (`[NOTE: ...]`), pending action items, and the raw Human ↔ Hybrid AI transcript.
+- **`AGENT_BRIEF.md`** — Auto-synthesized handoff brief combining both Markdown files when dispatching tasks to **Claude Code**, **Codex**, **Antigravity**, or **Ollama**.
+- All three files are live-editable in the UI modal tabs and synced to **Cloud Firestore** (`markdownDocs/{docId}`).
 
-### Just want to look around?
+### 3. Realistic 7-Level Architectural Cutaway Tower
+- **Rooftop — `Sky Garden`:** Illuminated roof signage, string lights, planters, glass railings, and smoke-break terrace.
+- **Floor 05 — `The Bridge`:** Executive/flagship repos, walnut finishes, glass boardroom, and live org KPI wall.
+- **Floor 04 — `The Lab`:** AI/ML/Voice R&D repos, collaborative desks, whiteboard, and wooden amphitheater seating.
+- **Floor 03 — `Ops Control`:** Infra/Backend/CLI repos facing matte anti-glare CI/CD & runtime telemetry monitors.
+- **Floor 02 — `The Studio`:** Product/Design/Frontend repos, terracotta accents, and spiral slide entry.
+- **Floor 01 — `The Rec & Lounge`:** Animated billiards/pool table, interactive ping-pong rallies, and lounge.
+- **Ground — `G The Commons`:** Artisan espresso bar, spiral slide landing zone, granite sidewalk plaza, sculpted clearcoat vehicles, and passing avenue traffic framed by a custom GLSL Rayleigh/Mie sky dome (Day / Vice-City Dusk / Night) and instanced city skyline with `N8AOPostPass` ambient occlusion.
 
-```bash
-npx cubefarm --demo
+---
+
+## Cloud Firestore Data Model & Security
+
+Defined with shared Zod schemas in [`shared/firebaseSchema.ts`](./shared/firebaseSchema.ts) and enforced by [`firestore.rules`](./firestore.rules) + [`firestore.indexes.json`](./firestore.indexes.json):
+
+```text
+workspaces/{workspaceId}                          # Tower metadata & aggregate Hybrid AI stats
+ ├── floors/{floorId}                             # Architectural floor definitions & assigned repos
+ ├── agents/{agentId}                             # 1 Agent = 1 GitHub Repo state & RepoContext summary
+ │    ├── markdownDocs/{issues_log | conversation_notes | agent_brief}
+ │    └── conversations/{turnId}                  # Turn log + inferenceMode + inferenceSource + latencyMs
+ ├── dispatches/{dispatchId}                      # Coding runtime task handoffs (claude/codex/antigravity/ollama)
+ └── telemetry/{eventId}                          # Hybrid AI routing telemetry (on_device vs in_cloud)
 ```
 
-Demo mode fakes GitHub and the agents, so it costs nothing and changes nothing.
+---
 
-## Your first five minutes
-
-1. **Set up your company.** A short wizard asks your name, names your company and introduces your CEO.
-2. **Move in a project.** Pick one of your project folders or a GitHub repo, or start a new one. It gets its own floor. Every project needs to be on GitHub, because issues and pull requests are how the team works.
-3. **Let the CEO plan.** The CEO studies the project, writes its QA checklist and sizes the floor's team. New work only ever comes from you: give the CEO a brief (when the project moves in, or later with **Plan**) or message them, and they turn it into GitHub issues. The CEO never files issues on its own. Press `P` for your phone to chat with them and approve team changes, or meet the new agents waiting in the lobby and set them up (coding agent, model, effort) before you hire them.
-4. **Watch the work.** Agents are interchangeable: a free agent picks up the next issue, builds it on a branch of its own and opens a pull request. Another agent reviews and tests it in a fresh session and a real browser, then posts a report with screenshots on the pull request. If QA fails, the author fixes it and it goes round again. With auto-merge on, a pull request merges itself once QA passes and GitHub's checks are green. Each agent works on a machine of its own (its own clone, worktree and temp folder; see [Agents](docs/agents.md)).
-
-## Coding agents
-
-Every agent, the CEO included, is the actual coding-agent CLI in a terminal on your machine. Open someone's desk to watch their terminal live, click it to type to them, or press `Esc` in it to interrupt. They load your setup the way your own terminal sessions do: your settings, `CLAUDE.md` or `AGENTS.md`, skills, plugins and MCP servers.
-
-| | Claude Code | Codex | OpenCode |
-| --- | --- | --- | --- |
-| Install | comes with cubefarm: `npx cubefarm login` | your own, signed in | your own, signed in |
-| What the office sees | every step, plus cost and usage | every step, once you trust its hooks | each finished turn |
-| Status | the default; the CEO runs it | experimental | experimental |
-
-- **One for everyone, or one each.** The manager's console → Settings sets the default coding agent, its model and the reasoning effort (out of the box: Claude Code with Claude Opus 5.5 at medium effort). An agent's ⚙️ Setup, the Team tab, or a new agent's chair in the lobby changes them for one agent. One subscription is all you need; mixing them (say, Codex agents testing what Claude Code agents wrote) is up to you.
-- **Local models.** Codex and OpenCode agents can run a model on your own computer instead of a subscription: give them a model named after its server, `ollama/qwen3-coder`, `lmstudio/<model>`, `llamacpp/<model>` or `omlx/<model>` (see [Local models](docs/agents.md#local-models)).
-- **Codex's hooks.** The first time, Codex asks you to review the office's hooks: type `/hooks` in a Codex agent's terminal and press `t` to trust them. Until then the office shows a Codex agent's task rather than each step.
-- **Usage.** Agents on the same coding agent share its usage limits. When Claude warns that usage is getting high, the office slows down new work until the window resets. To cap how many agents run at once, set a session limit in the manager's console.
-- **Restarts.** Agents keep working while the office restarts (an update, a crash): their terminals live in a small process of their own and reconnect when the office is back.
-- **Cloud agents.** Optionally, agents work in an [Upstash Box](docs/cloud.md) each instead of on your computer, so they finish their task even with the office closed or your laptop shut. Connect your Upstash account in Settings → Cloud agents; your Claude subscription, API keys and GitHub are set up once for every Box.
-
-More in [How it works](docs/how-it-works.md#agents-terminals).
-
-## What's in the office
-
-### The work
-
-- **Floors**: one per project. Ride the elevator between them.
-- **Desks**: walk up behind an agent to watch their monitor, and open it for their real terminal, which you can type into. It also shows a live browser when they test the UI. The ⚙️ Setup in their panel changes their name, look, coding agent, model and effort, and "What they're told" shows the prompts the office gives them for each kind of task.
-- **The whiteboard**: the Kanban board, from backlog to merged. Aim at a sticky and press `E` to read it up close, or peel a Backlog sticky off with `G` and carry it to a free agent's desk to hand them the issue (a pull request sticky asks them to test it). Red strings join issues to the ones they depend on, and the corner counts today's merges, the issue-to-merge time, the QA queue and anything that needs you.
-- **Who's doing what**: a sign over each busy agent says what they're on (📖 reading, ✏️ editing, 🧪 testing, 🌐 browsing, 🐙 git, ⏳ CI, 🔍 QA, 🔧 fixing). Keep someone in your sights for a moment for a card with their task, last steps and cost so far, and an LED ticker over the whiteboard scrolls the floor's news.
-- **The lobby**: the manager's office, where you connect projects, meet new agents, file issues and change settings, and the CEO's corner office.
-- **Mission control**: the bank of screens behind reception: each floor's pipeline, merges today, lead time, QA wait, GitHub's checks, cost, and Claude's usage meter. A beacon spins red when a pull request needs you.
-- **Your app, running**: every floor can run its app so you can use it from the office, and any open pull request can run beside it in the PR theatre (aim at a channel on the big screen and press `E`), with main side by side if you want to compare.
-- **Merges**: confetti bursts over the author's desk when their pull request merges, and the floor's gong booms while everyone cheers (press `E` at the gong to bang it yourself).
-
-### Office life
-
-- **Chatter**: the team talks about their real work in speech bubbles ("PR #212 is up for QA", "Tests are green! ✅", "Ugh, a merge conflict in store.ts") in a cute babble voice of their own, Animal Crossing style. Aim at someone with nothing to do and press `E` to say hi. Off, quiet or lively, with or without the babble, in help (`H`).
-- **Rituals**: when the CEO files a burst of issues, the free agents gather at the whiteboard and the CEO comes up in the elevator to put up the new stickies (and says so out loud if the CEO's voice is on). The CEO walks the floors now and then (press `E` on them to text them), people eat lunch from noon to one, pizza arrives on Friday afternoons, and in the evening the desk lamps come on, idle agents head home and come back in the morning with a coffee. They follow the sky's clock (in help: a 30-minute day, your own clock, or always afternoon).
-- **Careers and coins**: every agent has a career card with a rank, badges, stats and their last merged pull requests. Merges, first-time QA passes and green checks earn the floor coins to spend on decorations at the lobby's kiosk, and the office's achievements stand on its trophy shelf.
-- **The roof**: the elevator's top stop. A garden, deck chairs to sit back in, a barbecue for a sausage, a telescope for the billboards by day and the moon and constellations by night, string lights at dusk and a helipad. Idle agents come up for a break now and then.
-- **Toys**: balls to throw, a basketball hoop (aim at the painted square and charge about halfway), foam blasters, a roomba, a jukebox on every floor, and coffee: take a mug from the dispenser, brew it at the machine and sip it with `E`. The kitchenette fridge opens with `E` (the light comes on); grab a cold drink or a snack, then `E` drinks or eats it. Agents raid it on their breaks, and the dog begs when you hold food.
-- **The office dog**: one dog for the whole building (Biscuit, renameable in Settings). Pet it with `E` and it follows you, throw a ball and it fetches it, and it naps, keeps struggling agents company, celebrates merges and rides the elevator between floors.
-- **Ping-pong**: `E` at either end of the table picks up a paddle and someone free comes to play you; the mouse moves the paddle and your swing sets the pace and spin. Games go to 11 and feed the floor's leaderboard on the wall.
-- **Outside**: a city around the building, a sky that follows the office's clock, and weather: a calm cycle, or your own local weather (Settings).
-- **Holidays**: the office dresses up for Halloween, Christmas, New Year's Eve, Valentine's Day, Easter and your birthday (Settings → Themes).
-
-### Around the office
-
-- **Visitors**: anyone else with the office open (another tab, a colleague) walks around in it as a visitor, and you see them. Hold `T` to emote and press `X` (or middle-click) to point something out. Your name, colour and whether others see you are in Settings → Profile.
-- **Voice**: hear the CEO's messages read aloud (your browser's voice, or ElevenLabs with your own key), and talk instead of typing: hold the 🎙️ or `V` in any message box. See [Voice messages](docs/voice.md).
-- **Pocket mode**: on a phone, the office opens as a 2D app with the pipeline, the CEO chat, the Kanban, the team and approvals. It installs on your home screen and can notify you when something needs you. See [The office in your pocket](docs/pocket.md).
-- **Time-lapse**: watch the day (or just what happened while you were away) replay in the office at up to 600×, from the manager's console or the screen in the lobby.
-- **Photo mode**: `K` freezes the office and hands you a camera to fly, with filters, shots, clips and instant replay.
-- **Accessibility**: captions for the office's sounds, colour-blind-safe status colours and shapes, motion comfort, UI scale, a readable font, high contrast, and a list view of each floor for anyone who can't use the 3D view (Settings → Accessibility).
-- **Sounds and graphics**: a master volume, `M` to mute, and a slider each for footsteps, typing, toys and alerts; graphics from Low to High, or Auto to keep it smooth. Both in help (`H`).
-
-## Controls
-
-| Key | Action |
-| --- | --- |
-| `W A S D` / arrows | walk |
-| `Shift` | run |
-| mouse | look around (click the view first) |
-| `E` / left click | use what you're looking at: a desk, the whiteboard, the elevator, the manager's computer, a ball, a mug, the coffee machine, the jukebox; say hi to someone with nothing to do |
-| `E` with coffee | take a sip (three to a mug, the last a big gulp) |
-| `E` at the fridge | open or shut it; with the door open, grab a snack or a cold drink (then `E` eats or drinks it, `G` gets rid of it) |
-| `E` on the roof | sit back in a deck chair, grill (and eat) a sausage, look through the telescope (mouse wheel zooms) |
-| `F` / left click, holding something | throw a ball (hold to charge) or fire a blaster |
-| mouse / left click, playing ping-pong | move the paddle (swing it for pace and spin) / toss and serve |
-| `G` | drop what you're holding, or peel the whiteboard sticky you aim at off the board |
-| `R` | reload a blaster |
-| `-` / `+` | the jukebox softer or louder |
-| `T` (hold) | the emote wheel: wave, thumbs up, clap, point, laugh |
-| `X` / middle click | ping where you aim, for everyone on the floor |
-| `V` (hold, in a message box) | talk instead of typing |
-| `P` | your phone |
-| `Tab` | the overview: the whole floor from above, dollhouse style (drag to pan, scroll to zoom, `Q` / `E` to turn, click someone to open their panel); `Tab` again flies you back, twice quickly shows the whole building |
-| `L` | show or hide who's working |
-| `K` | photo mode: freeze the office, fly a camera, filters, shots and clips |
-| `I` | save the last 15 seconds (once instant replay is on, in photo mode or help) |
-| `M` | mute or unmute |
-| `H` | help, with every control and the sound settings; its Controls tab rebinds every key and sets up the mouse and gamepad |
-| `Esc` | let go of the mouse, close a panel, or leave the overview |
-
-A gamepad works too (left stick walks, right stick looks, A uses, B goes back, X picks up or drops, the triggers throw, Start opens the phone, Select the overview), and **🎥 Follow** in an agent's panel trails them with the camera.
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `npx cubefarm` | start the office and open it in your browser |
-| `npx cubefarm login` | sign in to Claude Code, which comes with cubefarm (Codex and OpenCode use their own sign-in) |
-| `npx cubefarm doctor` | check that your machine is ready |
-| `npx cubefarm --demo` | fake GitHub and fake agents |
-| `npx cubefarm --demo --floors 10 --agents 15` | a big demo company: 10 floors of 15 people, to see the office at scale |
-| `npx cubefarm --port 4400` | use another port (the default is 4317) |
-| `npx cubefarm --host 0.0.0.0` | listen on your network too, not just this computer (no sign-in: see below) |
-| `npx cubefarm --no-open` | don't open the browser |
-
-## Updating
-
-`npx` keeps using the version it downloaded first. When a newer one is out, cubefarm tells you as it starts. To update:
+## Quick Start (Local Development)
 
 ```bash
-npx cubefarm@latest
+# 1. Install dependencies
+npm install
+
+# 2. Copy environment config (pre-configured for stackhouse-hybrid-2026)
+cp .env.example .env
+
+# 3. Build client & server bundles
+npm run build
+
+# 4. Launch StackHouse HQ on http://localhost:4388 (Demo Mode or Live GitHub via gh auth)
+SWARM_HOME="$PWD/.swarm-home" SWARM_PORT=4388 node --import tsx server/index.ts --demo
 ```
 
-Prefer a permanent install? Run `npm install -g cubefarm`, then start it with `cubefarm`.
+To sync your real GitHub repositories, authenticate `gh auth login` (or set `GITHUB_TOKEN`) and omit `--demo`.
 
-Running it from a clone of this repo (`npm start`)? Then the office updates itself from GitHub once its agents are done: see [Updating the office](docs/how-it-works.md#updating-the-office).
+### Enable Chrome On-Device Gemini Nano (Optional for Local `ON_DEVICE` Mode)
+In Chrome 138+ desktop:
+1. Enable `chrome://flags/#optimization-guide-on-device-model` → **Enabled BypassPerfRequirement**
+2. Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` → **Enabled**
+3. On any browser without Gemini Nano (Safari, Firefox, Mobile, or unflagged Chrome), Firebase AI Logic's `InferenceMode.PREFER_ON_DEVICE` **automatically falls back to Cloud Gemini 3.8 Flash** with zero code changes!
 
-## Good to know
+---
 
-- **It runs on your own subscriptions.** Each agent uses the login of the coding agent it runs, and agents on the same coding agent share its usage limits.
-- **Agents work like the coding agents you run yourself**: unsandboxed, with your skills, MCP servers and settings, each in its own copy of the repo. Nobody has to be there to approve a tool call, so the office approves them all: run it where you'd run your own coding agents. The office's rules are in the agents' instructions: push your own branch and open a pull request, never push to your main branch or merge. The office merges, after QA.
-- **Your office lives in `~/.cubefarm`**: settings, clones of your repos and one machine (a clone and a worktree) per agent. Set `SWARM_HOME` to use another folder. Machines and desks nobody uses any more are swept away every 30 minutes, and any unpushed work on them is kept as a patch in `~/.cubefarm/leftovers`.
-- **It's only open to your own computer.** The office listens on `127.0.0.1`. To reach it from your phone, put something that signs you in in front of it, like Tailscale Serve: see [Reach the office from your phone](docs/pocket.md#reach-the-office-from-your-phone). `--host 0.0.0.0` (or `SWARM_HOST`) opens it to your network as it is, say to run it on a Mac mini and watch from your laptop: the office has no sign-in, so anyone who can reach it can run your agents. Only do that on a network you trust.
+## Firebase & Cloud Run Deployment
 
-## Learn more
+```bash
+# 1. Build optimized Vite vendor chunks + Node 22 server bundle
+npm run build
 
-- [How it works](docs/how-it-works.md): the life of an issue, QA, auto-merge, models and usage, agents' terminals, the safety model and floor previews
-- [Agents](docs/agents.md): interchangeable agents, team sizes and the CEO's team changes, each agent's machine and how it signs in
-- [Cloud agents](docs/cloud.md): agents in Upstash Boxes that keep working while the office is closed: setup, sign-in, costs and limits
-- [The office in your pocket](docs/pocket.md): pocket mode on your phone, installing the app, notifications (desktop, push, ntfy) and reaching the office safely from your phone
-- [Voice messages](docs/voice.md): the CEO's messages read aloud, ElevenLabs voices and talking instead of typing
-- [Contributing](CONTRIBUTING.md): run it from source, tests, architecture and publishing
+# 2. Deploy Cloud Run backend API (us-central1)
+gcloud run deploy stackhouse-hq-api \
+  --source . \
+  --region us-central1 \
+  --project stackhouse-hybrid-2026 \
+  --allow-unauthenticated
 
-## License
+# 3. Deploy Firestore Security Rules, Composite Indexes & Firebase Hosting CDN
+firebase deploy --only firestore:rules,firestore:indexes,hosting --project stackhouse-hybrid-2026
+```
 
-[MIT](LICENSE)
+---
+
+## Credits & License
+
+MIT Licensed ([`LICENSE`](./LICENSE)). Architectural 3D multi-floor cutaway HQ, Firebase AI Logic Hybrid Inference integration, Firestore schema, sculpted 3D studio portrait rig, and open-source WebGPU voice/Nano pipeline built by **Evan (Jiawen) Zhu**, refactored upon the MIT-licensed [`leonvanzyl/cubefarm`](https://github.com/leonvanzyl/cubefarm) foundation.

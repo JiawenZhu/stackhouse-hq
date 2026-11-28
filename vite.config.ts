@@ -8,6 +8,9 @@ const clientPort = Number(process.env.SWARM_CLIENT_PORT || 5317);
 export default defineConfig({
   root: 'client',
   plugins: [react()],
+  worker: {
+    format: 'es',
+  },
   server: {
     port: clientPort,
     strictPort: true,
@@ -20,6 +23,30 @@ export default defineConfig({
   build: {
     outDir: '../dist',
     emptyOutDir: true,
+    target: 'es2022',
     chunkSizeWarningLimit: 2000,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@firebase') || id.includes('node_modules/firebase')) {
+            return 'vendor-firebase';
+          }
+          if (id.includes('node_modules/n8ao') || id.includes('node_modules/postprocessing')) {
+            return 'vendor-postfx';
+          }
+          if (
+            id.includes('node_modules/three') ||
+            id.includes('node_modules/@react-three/fiber') ||
+            id.includes('node_modules/@react-three/drei')
+          ) {
+            return 'vendor-three';
+          }
+          if (id.includes('node_modules/lucide-react')) {
+            return 'vendor-icons';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

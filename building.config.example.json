@@ -1,0 +1,22 @@
+{
+  "companyName": "StackHouse HQ",
+  "defaultRuntime": "claude",
+  "defaultOllamaModel": "gemma3:4b",
+  "includeForks": false,
+  "maxRepos": 24,
+  "overrides": {
+    "JiawenZhu/careervivid": {
+      "floor": "bridge",
+      "runtime": "claude",
+      "displayName": "Maya",
+      "roleTitle": "Staff Voice Architect",
+      "voiceId": "pocket:cosette"
+    },
+    "JiawenZhu/stackhouse-hq": {
+      "floor": "bridge",
+      "runtime": "antigravity",
+      "displayName": "Liam",
+      "roleTitle": "3D Systems Lead"
+    }
+  }
+}

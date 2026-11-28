@@ -1,0 +1,117 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(workspaceId) {
+      return isSignedIn() && request.auth.uid == workspaceId;
+    }
+
+    function isDemoWorkspace(workspaceId) {
+      return workspaceId == 'demo-hq';
+    }
+
+    function validStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function validInferenceMode(mode) {
+      return mode in ['prefer_on_device', 'only_on_device', 'prefer_in_cloud', 'only_in_cloud'];
+    }
+
+    function validInferenceSource(src) {
+      return src in ['on_device', 'in_cloud', 'local_grounded'];
+    }
+
+    function validRuntime(rt) {
+      return rt in ['claude', 'codex', 'antigravity', 'ollama'];
+    }
+
+    // Root Workspace Document (Tower configuration + Hybrid AI aggregate counters)
+    match /workspaces/{workspaceId} {
+      allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+      allow create, update: if isOwner(workspaceId) || (
+        isDemoWorkspace(workspaceId)
+        && request.resource.data.keys().hasAll(['workspaceId', 'companyName', 'updatedAt'])
+        && validStr(request.resource.data.companyName, 120)
+      );
+      allow delete: if isOwner(workspaceId);
+
+      // Architectural Tower Floors
+      match /floors/{floorId} {
+        allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+        allow write: if isOwner(workspaceId);
+      }
+
+      // Autonomous Repository Agents (1 Agent = 1 GitHub Repo)
+      match /agents/{agentId} {
+        allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+        allow create, update: if isOwner(workspaceId) || (
+          isDemoWorkspace(workspaceId)
+          && validStr(request.resource.data.repoId, 180)
+          && validRuntime(request.resource.data.runtime)
+        );
+        allow delete: if isOwner(workspaceId);
+
+        // 3-File Markdown Handoff Memory: issues_log, conversation_notes, agent_brief
+        match /markdownDocs/{docId} {
+          allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+          allow create, update: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
+            && docId in ['issues_log', 'conversation_notes', 'agent_brief']
+            && validStr(request.resource.data.fileName, 64)
+            && validStr(request.resource.data.content, 32000)
+            && request.resource.data.updatedAt is number;
+          allow delete: if isOwner(workspaceId);
+        }
+
+        // Human <-> Hybrid AI Conversation & Note Turns
+        match /conversations/{turnId} {
+          allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+          allow create: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
+            && validStr(request.resource.data.agentId, 120)
+            && validStr(request.resource.data.repoId, 180)
+            && validStr(request.resource.data.humanText, 4000)
+            && validStr(request.resource.data.nanoText, 8000)
+            && validInferenceMode(request.resource.data.inferenceMode)
+            && validInferenceSource(request.resource.data.inferenceSource)
+            && request.resource.data.latencyMs is number
+            && request.resource.data.createdAt is number;
+          allow update, delete: if isOwner(workspaceId);
+        }
+      }
+
+      // Coding Agent Task Handoff Dispatches
+      match /dispatches/{dispatchId} {
+        allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+        allow create, update: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
+          && validStr(request.resource.data.agentId, 120)
+          && validStr(request.resource.data.repoId, 180)
+          && validRuntime(request.resource.data.runtime)
+          && validStr(request.resource.data.taskTitle, 300)
+          && request.resource.data.createdAt is number;
+        allow delete: if isOwner(workspaceId);
+      }
+
+      // Firebase AI Logic Hybrid Inference Routing Telemetry
+      match /telemetry/{eventId} {
+        allow read: if isDemoWorkspace(workspaceId) || isOwner(workspaceId);
+        allow create: if (isDemoWorkspace(workspaceId) || isOwner(workspaceId))
+          && validInferenceMode(request.resource.data.mode)
+          && validInferenceSource(request.resource.data.source)
+          && validStr(request.resource.data.model, 120)
+          && request.resource.data.latencyMs is number
+          && request.resource.data.timestamp is number;
+        allow update, delete: if isOwner(workspaceId);
+      }
+    }
+
+    // Deny all undeclared root collections by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

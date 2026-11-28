@@ -20,13 +20,23 @@ import { parseSendBackNote } from './sendBack.ts';
 import { handleGateway, upgradeGateway } from './previewGateway.ts';
 import { PresenceHub } from './presence.ts';
 import { HttpError, Swarm } from './swarm.ts';
+import { StackHouseHqService } from './hq/hqService.ts';
+import { streamNanoRepoChat } from './ai/nano/nanoEngine.ts';
+import {
+  getVoiceBackendStatus,
+  probePocketTts,
+  synthesizeWithCloudNeuralTts,
+  synthesizeWithPocketTts,
+} from './voice/voiceService.ts';
+import type { LightingMode, NanoChatTurn, RuntimeKind } from '../shared/hqTypes.ts';
 
 const swarm = new Swarm(DEMO ? createDemoBackend(DEMO_SCALE) : realBackend);
+const hq = new StackHouseHqService(DEMO);
 // Who else is in the 3D office (shared presence): relayed between tabs over /ws, never saved. The demo adds fake visitors.
 const presence = new PresenceHub({ demo: DEMO });
 // Sessions the office picks back up while it starts need the address their CLIs call back on before it listens.
 if (PORT) setOfficeUrl(`http://${localAddress(HOST)}:${PORT}`);
-await swarm.init();
+await Promise.all([swarm.init(), hq.init()]);
 
 const app = express();
 // Previews through the office's own address, for browsers on other devices (server/previewGateway.ts). First: their
@@ -311,6 +321,131 @@ app.post('/api/repos/:repo/decor/place', route((req) => swarm.placeDecoration(re
 app.post('/api/progress/coffee', route((req) => swarm.drankCoffee(req.body?.id)));
 app.post('/api/progress/demo', route((req) => swarm.demoProgress(req.body ?? {})));
 
+// ---------- StackHouse Realistic 3D Multi-Floor GitHub Agent HQ ----------
+app.get('/api/hq/state', route(() => hq.getSnapshot()));
+app.post('/api/hq/sync', route(() => hq.syncNow()));
+app.post(
+  '/api/hq/lighting',
+  route((req) => {
+    const mode = String(req.body?.mode || '');
+    if (mode !== 'day' && mode !== 'dusk' && mode !== 'night') throw new HttpError(400, 'mode must be day, dusk, or night');
+    hq.setLighting(mode as LightingMode);
+    return { ok: true, lighting: mode };
+  }),
+);
+app.post(
+  '/api/hq/agents/:id/dispatch',
+  route(async (req) => {
+    const title = str(req.body?.taskTitle).trim();
+    const prompt = str(req.body?.taskPrompt).trim() || title;
+    const rt = str(req.body?.runtime) as RuntimeKind | '';
+    if (!title) throw new HttpError(400, 'taskTitle is required');
+    const runtime = rt && ['claude', 'codex', 'antigravity', 'ollama'].includes(rt) ? (rt as RuntimeKind) : undefined;
+    const agent = await hq.dispatchCodingTask(String(req.params.id), title, prompt, runtime);
+    return { ok: true, agent };
+  }),
+);
+app.post('/api/hq/agents/:id/celebrate', route((req) => ({ ok: true, event: hq.triggerCelebration(String(req.params.id)) })));
+app.get('/api/hq/agents/:id/notes', route((req) => hq.getAgentNotes(String(req.params.id))));
+app.post(
+  '/api/hq/agents/:id/notes/turn',
+  route((req) =>
+    hq.recordConversationTurn(String(req.params.id), {
+      humanText: str(req.body?.humanText) || undefined,
+      nanoText: str(req.body?.nanoText) || undefined,
+      noteSummary: str(req.body?.noteSummary) || undefined,
+      actionItem: str(req.body?.actionItem) || undefined,
+    }),
+  ),
+);
+app.put(
+  '/api/hq/agents/:id/notes/:file',
+  route((req) => {
+    const file = String(req.params.file);
+    if (file !== 'issues' && file !== 'notes') throw new HttpError(400, 'file must be issues or notes');
+    return hq.saveManualNotes(String(req.params.id), file, str(req.body?.content));
+  }),
+);
+app.post('/api/hq/hooks/:runtime/:agentId', express.json({ limit: '4mb' }), (req, res) => {
+  const rt = String(req.params.runtime) as RuntimeKind;
+  if (!['claude', 'codex', 'antigravity', 'ollama'].includes(rt)) {
+    return void res.status(400).json({ error: 'unsupported runtime' });
+  }
+  const ev = hq.handleHook(rt, String(req.params.agentId), req.body);
+  res.json({ ok: Boolean(ev), event: ev });
+});
+app.post('/api/hq/nano/chat', async (req, res) => {
+  const agentId = str(req.body?.agentId);
+  const history = Array.isArray(req.body?.history) ? (req.body.history as NanoChatTurn[]) : [];
+  const agent = hq.getAgent(agentId);
+  if (!agent) return void res.status(404).json({ error: 'agent not found' });
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+
+  const ac = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) ac.abort();
+  });
+
+  try {
+    for await (const chunk of streamNanoRepoChat({
+      repo: agent.repo,
+      agentName: agent.displayName,
+      runtime: agent.runtime,
+      history,
+      statusDetail: agent.statusDetail,
+      signal: ac.signal,
+    })) {
+      res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+    }
+    res.write('data: [DONE]\n\n');
+    res.end();
+  } catch (err) {
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ error: err instanceof Error ? err.message : String(err) })}\n\n`);
+      res.end();
+    }
+  }
+});
+app.get('/api/hq/voice/status', route(() => getVoiceBackendStatus()));
+app.get(
+  '/api/hq/voice/local-tts/voices',
+  route(async (_req, res) => {
+    const probe = await probePocketTts();
+    if (!probe.up) {
+      res.status(503).json({ error: 'Local Pocket TTS server is not running' });
+      return;
+    }
+    return { voices: probe.voices };
+  }),
+);
+app.post('/api/hq/voice/local-tts/speak', async (req, res) => {
+  try {
+    const result = await synthesizeWithPocketTts(str(req.body?.text), str(req.body?.voice) || 'cosette');
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('X-Synth-Ms', String(result.synthMs));
+    res.end(result.audio);
+  } catch (err) {
+    res.status(503).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+// Zero-download instant Cloud Chirp3-HD Neural TTS with server-side LRU audio cache
+app.post('/api/hq/voice/cloud-tts', async (req, res) => {
+  try {
+    const result = await synthesizeWithCloudNeuralTts(str(req.body?.text), str(req.body?.voice) || 'am_puck');
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Synth-Ms', String(result.synthMs));
+    res.setHeader('X-Voice-Cached', result.cached ? '1' : '0');
+    res.end(result.audio);
+  } catch (err) {
+    res.status(503).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
 // Serve the built client: the published package, or `npm start` after `npm run build`.
 const dist = path.resolve(import.meta.dirname, '../dist');
 if (fs.existsSync(dist)) {
@@ -335,17 +470,19 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const server = http.createServer(app);
-// Two sockets: /ws carries the office's state to every tab, /ws/term?agent=<id> one agent's terminal to whoever opened it.
+// Three sockets: /ws carries legacy cubefarm state, /ws/term agent terminals, /ws/hq StackHouse 3D HQ live state.
 const wss = new WebSocketServer({ noServer: true });
 const terms = new WebSocketServer({ noServer: true });
+const hqWss = new WebSocketServer({ noServer: true });
 wss.on('connection', (ws) => {
   swarm.addClient(ws);
   presence.attach(ws);
 });
 terms.on('connection', (ws, req) => swarm.attachTerminal(new URL(req.url ?? '', 'http://localhost').searchParams.get('agent') ?? '', ws));
+hqWss.on('connection', (ws) => hq.addClient(ws));
 server.on('upgrade', (req, socket, head) => {
   const { pathname } = new URL(req.url ?? '', 'http://localhost');
-  const target = pathname === '/ws' ? wss : pathname === '/ws/term' ? terms : null;
+  const target = pathname === '/ws' ? wss : pathname === '/ws/term' ? terms : pathname === '/ws/hq' ? hqWss : null;
   if (!target && upgradeGateway(req, socket as Socket, head, proxied)) return;
   if (!target) return void socket.destroy();
   target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
@@ -375,6 +512,7 @@ const shutdown = (signal: string) => {
   console.log(`\n  ${signal}: stopping floor previews…`);
   const force = setTimeout(() => process.exit(0), 15_000);
   presence.stop();
+  hq.stop();
   void swarm
     .shutdown(signal === 'restart')
     .catch((err) => console.error(err))
