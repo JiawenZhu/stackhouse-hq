@@ -18,6 +18,29 @@ import type {
 } from '../../../shared/hqTypes';
 import { getActiveHybridMode, setActiveHybridMode } from '../firebase/hybridMode';
 import { unlockAudio } from '../voice/unlockAudio';
+import { type QualitySetting, type QualityTier, autoStartTier, loadQualitySetting, saveQualitySetting } from './quality';
+
+export type Weather = 'clear' | 'rain';
+
+const browserStorage = (): Storage | null => {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
+function startTier(setting: QualitySetting): QualityTier {
+  if (setting !== 'auto') return setting;
+  if (typeof window === 'undefined') return 'medium';
+  return autoStartTier({
+    cores: navigator.hardwareConcurrency ?? 0,
+    touch: matchMedia?.('(pointer: coarse)').matches ?? false,
+    width: window.innerWidth,
+  });
+}
+
+const initialQuality = loadQualitySetting(browserStorage());
 
 interface HqClientState {
   connected: boolean;
@@ -40,6 +63,10 @@ interface HqClientState {
   feedOpen: boolean;
   bloomEnabled: boolean;
   syncing: boolean;
+  /** The graphics choice in the HUD, and the tier actually drawn (Auto's governor moves it). */
+  quality: QualitySetting;
+  tier: QualityTier;
+  weather: Weather;
 
   connect(): () => void;
   applyEvent(ev: HqServerEvent): void;
@@ -49,6 +76,9 @@ interface HqClientState {
   setShowPills(v: boolean): void;
   setFeedOpen(v: boolean): void;
   setBloomEnabled(v: boolean): void;
+  setQuality(v: QualitySetting): void;
+  setAutoTier(t: QualityTier): void;
+  setWeather(w: Weather): void;
   setHybridMode(mode: HybridInferenceMode): void;
   setLighting(mode: LightingMode): Promise<void>;
   syncGithub(): Promise<void>;
@@ -93,6 +123,9 @@ export const useHqStore = create<HqClientState>((set, get) => ({
   feedOpen: typeof window === 'undefined' || window.innerWidth > 760,
   bloomEnabled: true,
   syncing: false,
+  quality: initialQuality,
+  tier: startTier(initialQuality),
+  weather: browserStorage()?.getItem('stackhouse.weather') === 'rain' ? 'rain' : 'clear',
 
   connect() {
     let closed = false;
@@ -220,7 +253,8 @@ export const useHqStore = create<HqClientState>((set, get) => ({
   },
 
   selectFloor(floorIndex) {
-    set({ selectedFloorIndex: floorIndex, cameraMode: 'orbit' });
+    // Walking, picking a floor takes the elevator there instead of leaving walk mode.
+    set((s) => ({ selectedFloorIndex: floorIndex, cameraMode: s.cameraMode === 'visitor' ? 'visitor' : 'orbit' }));
   },
 
   selectAgent(agentId) {
@@ -251,6 +285,24 @@ export const useHqStore = create<HqClientState>((set, get) => ({
 
   setBloomEnabled(bloomEnabled) {
     set({ bloomEnabled });
+  },
+
+  setQuality(quality) {
+    saveQualitySetting(browserStorage(), quality);
+    set({ quality, tier: startTier(quality) });
+  },
+
+  setAutoTier(tier) {
+    if (get().quality === 'auto') set({ tier });
+  },
+
+  setWeather(weather) {
+    try {
+      browserStorage()?.setItem('stackhouse.weather', weather);
+    } catch {
+      // private mode
+    }
+    set({ weather });
   },
 
   setHybridMode(hybridMode) {

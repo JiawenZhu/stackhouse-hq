@@ -2,12 +2,15 @@
 // - left: the lobby directory, one row per floor with a dot per agent on it, coloured by what they're doing;
 // - top right: clock, lighting and camera;
 // - right: the agents (searchable) and the live activity, hidden while a voice chat is open;
-// - bottom left: one quiet status line (GitHub account, demo data, coding runtimes, walk-mode keys).
+// - bottom left: one quiet status line (GitHub account, demo data, coding runtimes).
+// Walking with the mouse captured, all of it steps aside for the walk HUD (hud/WalkHud.tsx).
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Moon, RefreshCw, Search, Sun, Sunset } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CloudRain, Moon, RefreshCw, Search, Sun, Sunset } from 'lucide-react';
 import type { AgentState, BuildingFloor, CameraViewMode, LightingMode, RepoAgent } from '../../../../shared/hqTypes';
 import { useHqStore } from '../hqStore';
+import type { QualitySetting } from '../quality';
+import { useWalkHud, walkLive } from '../walk/walkState';
 
 const STATE_WORDS: Record<AgentState, string> = {
   working: 'Coding',
@@ -49,6 +52,13 @@ export function TowerHud() {
   const showPills = useHqStore((s) => s.showPills);
   const feedOpen = useHqStore((s) => s.feedOpen);
   const bloomEnabled = useHqStore((s) => s.bloomEnabled);
+  const quality = useHqStore((s) => s.quality);
+  const tier = useHqStore((s) => s.tier);
+  const weather = useHqStore((s) => s.weather);
+  const setQuality = useHqStore((s) => s.setQuality);
+  const setWeather = useHqStore((s) => s.setWeather);
+  const walkLocked = useWalkHud((s) => s.locked);
+  const walking = cameraMode === 'visitor';
 
   const selectFloor = useHqStore((s) => s.selectFloor);
   const selectAgent = useHqStore((s) => s.selectAgent);
@@ -97,7 +107,10 @@ export function TowerHud() {
   const readyRuntimes = runtimes.filter((r) => r.available).map((r) => r.label);
 
   return (
-    <div className={`sh-hud ${selectedAgentId ? 'has-voice' : ''}`} aria-label={`${companyName} controls`}>
+    <div
+      className={`sh-hud ${selectedAgentId ? 'has-voice' : ''} ${walking ? 'is-walking' : ''} ${walking && walkLocked ? 'is-walking-locked' : ''}`}
+      aria-label={`${companyName} controls`}
+    >
       <nav className="sh-directory" aria-label="Floors">
         <header className="sh-directory-head">
           <h1>{companyName}</h1>
@@ -110,7 +123,11 @@ export function TowerHud() {
           type="button"
           className="sh-floor is-all"
           aria-pressed={selectedFloorIndex === null}
-          onClick={() => selectFloor(null)}
+          onClick={() => {
+            // The whole building is a view from outside: leave walk mode for it.
+            if (walking) setCameraMode('orbit');
+            selectFloor(null);
+          }}
         >
           <span className="sh-floor-num" aria-hidden="true">
             ≡
@@ -131,7 +148,7 @@ export function TowerHud() {
                   type="button"
                   className="sh-floor"
                   aria-pressed={active}
-                  onClick={() => selectFloor(floor.index)}
+                  onClick={() => (walking && walkLive.ride ? walkLive.ride(floor.index) : selectFloor(floor.index))}
                   style={{ ['--floor-accent' as string]: floor.accentColor }}
                 >
                   <span className="sh-floor-num">{floor.code}</span>
@@ -180,6 +197,15 @@ export function TowerHud() {
               <Icon size={15} />
             </button>
           ))}
+          <button
+            type="button"
+            aria-pressed={weather === 'rain'}
+            onClick={() => setWeather(weather === 'rain' ? 'clear' : 'rain')}
+            aria-label="Rain"
+            title="Rain"
+          >
+            <CloudRain size={15} />
+          </button>
         </div>
 
         <div className="sh-seg" role="group" aria-label="Camera">
@@ -204,6 +230,16 @@ export function TowerHud() {
             Glow
           </button>
         </div>
+
+        <label className="sh-seg sh-quality" title="Graphics quality">
+          
+          <select value={quality} onChange={(e) => setQuality(e.target.value as QualitySetting)} aria-label="Graphics quality">
+            <option value="auto">Auto ({tier[0].toUpperCase() + tier.slice(1)})</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </label>
 
         <button
           type="button"
@@ -300,15 +336,9 @@ export function TowerHud() {
       )}
 
       <footer className="sh-footline">
-        {cameraMode === 'visitor' ? (
-          <span>Walk with W A S D, change floor with Q and E, drag to look around.</span>
-        ) : (
-          <>
-            <span>{githubUser ? `GitHub: ${githubUser}` : 'Connecting to GitHub…'}</span>
-            {demo && <span>Demo data</span>}
-            {readyRuntimes.length > 0 && <span>Ready to code: {readyRuntimes.join(', ')}</span>}
-          </>
-        )}
+        <span>{githubUser ? `GitHub: ${githubUser}` : 'Connecting to GitHub…'}</span>
+        {demo && <span>Demo data</span>}
+        {readyRuntimes.length > 0 && <span>Ready to code: {readyRuntimes.join(', ')}</span>}
       </footer>
     </div>
   );

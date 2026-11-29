@@ -454,25 +454,25 @@ export function RiggedAvatar({
       </group>
 
       {/* Floating [status] RepoName Pill & Ambient Nano Speech Bubble (crisp constant screen-space scale) */}
-      {showPills && (
-        <Html position={[0, 1.96, 0]} center zIndexRange={[10, 0]}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, pointerEvents: 'none' }}>
-            {agent.bubble && agent.bubble.expiresAt > Date.now() && <div className="sh-bubble">{agent.bubble.text}</div>}
-            <button
-              type="button"
-              className={`sh-tag ${selected ? 'is-selected' : ''}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(agent);
-              }}
-              aria-label={`Talk to ${agent.displayName} about ${agent.repo.name}`}
-            >
-              <i className={`sh-dot is-${agent.state}`} aria-hidden="true" />
-              <span>{agent.repo.name}</span>
-            </button>
-          </div>
-        </Html>
-      )}
+      {/* Kept mounted and hidden rather than unmounted: walk mode flips these per floor, and drei's Html can trip over
+          a quick unmount ("removeChild ... not a child of this node"). */}
+      <Html position={[0, 1.96, 0]} center zIndexRange={[10, 0]}>
+        <div style={{ display: showPills ? 'flex' : 'none', flexDirection: 'column', alignItems: 'center', gap: 5, pointerEvents: 'none' }}>
+          {agent.bubble && agent.bubble.expiresAt > Date.now() && <div className="sh-bubble">{agent.bubble.text}</div>}
+          <button
+            type="button"
+            className={`sh-tag ${selected ? 'is-selected' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(agent);
+            }}
+            aria-label={`Talk to ${agent.displayName} about ${agent.repo.name}`}
+          >
+            <i className={`sh-dot is-${agent.state}`} aria-hidden="true" />
+            <span>{agent.repo.name}</span>
+          </button>
+        </div>
+      </Html>
     </group>
   );
 }

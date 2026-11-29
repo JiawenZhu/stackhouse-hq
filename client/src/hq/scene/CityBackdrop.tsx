@@ -7,40 +7,82 @@ import * as THREE from 'three';
 import type { LightingMode } from '../../../../shared/hqTypes';
 import { getPbrPalette } from './pbrMaterials';
 
-const SKY_VERT = /* glsl */ `
+export const SKY_VERT = /* glsl */ `
 varying vec3 vWorldPos;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
-  vWorldPos = wp.xyz;
+  vWorldPos = wp.xyz - cameraPosition;
   gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position.z = gl_Position.w; // always behind everything
 }`;
 
-const SKY_FRAG = /* glsl */ `
+// Gradient sky with a sun halo, drifting fbm clouds that thicken into overcast when it rains, and a little dither so
+// the dark gradients at night don't band.
+export const SKY_FRAG = /* glsl */ `
 uniform vec3 uZenith;
 uniform vec3 uMid;
 uniform vec3 uHorizon;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uSunGlow;
+uniform float uTime;
+uniform float uOvercast;
+uniform vec3 uCloudLit;
+uniform vec3 uCloudShade;
 varying vec3 vWorldPos;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+  return v;
+}
 void main() {
   vec3 dir = normalize(vWorldPos);
-  float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
   float elev = clamp(dir.y, 0.0, 1.0);
   vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, elev));
   col = mix(col, uZenith, smoothstep(0.18, 0.78, elev));
-  // Subtle lower ground mist
   col = mix(uHorizon * 0.78, col, smoothstep(-0.08, 0.04, dir.y));
-  // Solar / sunset atmospheric halo
-  float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
-  col += uSunColor * pow(sunDot, 10.0) * (0.35 * uSunGlow);
-  col += uSunColor * pow(sunDot, 160.0) * (1.25 * uSunGlow);
+  vec3 sd = normalize(uSunDir);
+  float sunDot = max(0.0, dot(dir, sd));
+  float clear = 1.0 - uOvercast * 0.85;
+  col += uSunColor * pow(sunDot, 10.0) * (0.35 * uSunGlow) * clear;
+  col += uSunColor * pow(sunDot, 160.0) * (1.25 * uSunGlow) * clear;
+  col += uSunColor * smoothstep(0.9993, 0.9997, sunDot) * 6.0 * uSunGlow * clear;
+
+  // Clouds on a flat layer above, so they shrink toward the horizon.
+  if (dir.y > 0.0) {
+    vec2 uv = dir.xz / (dir.y + 0.12) * 1.4 + vec2(uTime * 0.006, uTime * 0.002);
+    float n = fbm(uv);
+    float cover = mix(0.56, 0.26, uOvercast);
+    float c = smoothstep(cover, cover + 0.32, n) * smoothstep(0.0, 0.16, dir.y);
+    float lit = clamp(0.55 + 0.45 * dot(sd, vec3(0.0, 1.0, 0.0)) + pow(sunDot, 6.0) * 0.6, 0.0, 1.4);
+    vec3 cloud = mix(uCloudShade, uCloudLit, clamp(fbm(uv * 1.7 + 3.1) * lit, 0.0, 1.0));
+    col = mix(col, cloud, c * mix(0.85, 1.0, uOvercast));
+  }
+  // Rain: a low grey lid over everything.
+  vec3 grey = mix(uHorizon, uCloudShade, 0.55);
+  col = mix(col, grey, uOvercast * 0.65 * smoothstep(-0.1, 0.5, dir.y));
+  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-const SKY_THEMES: Record<
+export const SKY_THEMES: Record<
   LightingMode,
-  { zenith: string; mid: string; horizon: string; sunDir: [number, number, number]; sunColor: string; sunGlow: number }
+  {
+    zenith: string;
+    mid: string;
+    horizon: string;
+    sunDir: [number, number, number];
+    sunColor: string;
+    sunGlow: number;
+    cloudLit: string;
+    cloudShade: string;
+  }
 > = {
   day: {
     zenith: '#2563a6',
@@ -49,6 +91,8 @@ const SKY_THEMES: Record<
     sunDir: [0.55, 0.52, -0.65],
     sunColor: '#fff4d6',
     sunGlow: 1.0,
+    cloudLit: '#ffffff',
+    cloudShade: '#9fb2c8',
   },
   dusk: {
     // Signature GTA-6 Vice City golden-coral-violet coastal sunset gradient
@@ -58,6 +102,8 @@ const SKY_THEMES: Record<
     sunDir: [-0.62, 0.14, -0.76],
     sunColor: '#ffaa5e',
     sunGlow: 1.55,
+    cloudLit: '#ffb27a',
+    cloudShade: '#3b2548',
   },
   night: {
     zenith: '#050814',
@@ -66,8 +112,39 @@ const SKY_THEMES: Record<
     sunDir: [-0.4, 0.45, -0.8],
     sunColor: '#9cc4ff',
     sunGlow: 0.45,
+    cloudLit: '#2a3550',
+    cloudShade: '#0b1120',
   },
 };
+
+/** Fresh uniforms for the sky shader in a lighting mode (shared by the dome and the reflection map). */
+export function makeSkyUniforms() {
+  return {
+    uZenith: { value: new THREE.Color('#2563a6') },
+    uMid: { value: new THREE.Color('#6cb0e0') },
+    uHorizon: { value: new THREE.Color('#dfeef8') },
+    uSunDir: { value: new THREE.Vector3(0.55, 0.52, -0.65) },
+    uSunColor: { value: new THREE.Color('#fff4d6') },
+    uSunGlow: { value: 1.0 },
+    uTime: { value: 0 },
+    uOvercast: { value: 0 },
+    uCloudLit: { value: new THREE.Color('#ffffff') },
+    uCloudShade: { value: new THREE.Color('#9fb2c8') },
+  };
+}
+
+export function applySkyTheme(u: ReturnType<typeof makeSkyUniforms>, lighting: LightingMode, rain: boolean) {
+  const t = SKY_THEMES[lighting];
+  u.uZenith.value.set(t.zenith);
+  u.uMid.value.set(t.mid);
+  u.uHorizon.value.set(t.horizon);
+  u.uSunDir.value.set(...t.sunDir);
+  u.uSunColor.value.set(t.sunColor);
+  u.uSunGlow.value = t.sunGlow;
+  u.uCloudLit.value.set(t.cloudLit);
+  u.uCloudShade.value.set(t.cloudShade);
+  u.uOvercast.value = rain ? 1 : 0;
+}
 
 /** Procedural sleek architectural glass-curtain skyscraper facade with natural office floor clusters. */
 function makeSkyscraperFacadeTexture(litRatio: number): THREE.CanvasTexture {
@@ -130,28 +207,13 @@ function makeSkyscraperFacadeTexture(litRatio: number): THREE.CanvasTexture {
 }
 
 /** Atmospheric gradient Sky Dome + Metropolitan Instanced City Skyline. */
-export function CityBackdrop({ lighting }: { lighting: LightingMode }) {
-  const skyUniforms = useMemo(
-    () => ({
-      uZenith: { value: new THREE.Color('#2563a6') },
-      uMid: { value: new THREE.Color('#6cb0e0') },
-      uHorizon: { value: new THREE.Color('#dfeef8') },
-      uSunDir: { value: new THREE.Vector3(0.55, 0.52, -0.65) },
-      uSunColor: { value: new THREE.Color('#fff4d6') },
-      uSunGlow: { value: 1.0 },
-    }),
-    [],
-  );
+export function CityBackdrop({ lighting, rain = false }: { lighting: LightingMode; rain?: boolean }) {
+  const skyUniforms = useMemo(() => makeSkyUniforms(), []);
 
-  useEffect(() => {
-    const t = SKY_THEMES[lighting];
-    skyUniforms.uZenith.value.set(t.zenith);
-    skyUniforms.uMid.value.set(t.mid);
-    skyUniforms.uHorizon.value.set(t.horizon);
-    skyUniforms.uSunDir.value.set(...t.sunDir);
-    skyUniforms.uSunColor.value.set(t.sunColor);
-    skyUniforms.uSunGlow.value = t.sunGlow;
-  }, [lighting, skyUniforms]);
+  useEffect(() => applySkyTheme(skyUniforms, lighting, rain), [lighting, rain, skyUniforms]);
+  useFrame(({ clock }) => {
+    skyUniforms.uTime.value = clock.elapsedTime;
+  });
 
   // Deterministic metropolitan skyline towers positioned around left, right, and rear vistas
   const towers = useMemo(() => {
@@ -201,9 +263,11 @@ export function CityBackdrop({ lighting }: { lighting: LightingMode }) {
   return (
     <group>
       {/* Atmospheric Rayleigh / Sunset Sky Dome */}
-      <mesh scale={190}>
+      <mesh scale={190} renderOrder={-1} frustumCulled={false}>
         <sphereGeometry args={[1, 32, 24]} />
         <shaderMaterial
+          depthTest={false}
+          fog={false}
           vertexShader={SKY_VERT}
           fragmentShader={SKY_FRAG}
           uniforms={skyUniforms}

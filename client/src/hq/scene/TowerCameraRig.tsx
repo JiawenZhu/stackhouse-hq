@@ -1,7 +1,7 @@
 // Smooth multi-mode architectural camera rig supporting:
 // 1. Orbit Cutaway (full tower overview, floor jump glides, and smooth focus on clicked agent)
 // 2. Follow Agent (smoothly tracks an agent riding stairs, elevator, or spiral slide)
-// 3. WASD Visitor (keyboard stroll + Q/E elevation across every open cutaway floor)
+// 3. Walk: first person, driven by walk/WalkController.tsx (the orbit controls stand down)
 
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -31,24 +31,7 @@ export function TowerCameraRig({
   const desiredPos = useRef(new THREE.Vector3(0, 14, 34));
   const scratchA = useRef(new THREE.Vector3());
   const scratchB = useRef(new THREE.Vector3());
-  const scratchC = useRef(new THREE.Vector3());
   const gliding = useRef(false);
-  const keys = useRef(new Set<string>());
-
-  // Track WASD + arrow + Q/E keys for Visitor mode
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-      keys.current.add(e.key.toLowerCase());
-    };
-    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-    };
-  }, []);
 
   // Glide camera when selected agent or selected floor changes in Orbit Cutaway mode
   useEffect(() => {
@@ -102,32 +85,8 @@ export function TowerCameraRig({
       return;
     }
 
-    if (cameraMode === 'visitor') {
-      const speed = 9.5 * dt;
-      const forward = scratchA.current;
-      camera.getWorldDirection(forward);
-      forward.y = 0;
-      if (forward.lengthSq() > 0.0001) forward.normalize();
-      const right = scratchB.current.crossVectors(forward, THREE.Object3D.DEFAULT_UP).normalize();
-
-      const move = scratchC.current.set(0, 0, 0);
-      if (keys.current.has('w') || keys.current.has('arrowup')) move.add(forward);
-      if (keys.current.has('s') || keys.current.has('arrowdown')) move.sub(forward);
-      if (keys.current.has('d') || keys.current.has('arrowright')) move.add(right);
-      if (keys.current.has('a') || keys.current.has('arrowleft')) move.sub(right);
-      if (keys.current.has('e') || keys.current.has(' ')) move.y += 0.7;
-      if (keys.current.has('q') || keys.current.has('shift')) move.y -= 0.7;
-
-      if (move.lengthSq() > 0) {
-        move.normalize().multiplyScalar(speed);
-        camera.position.add(move);
-        controls.target.add(move);
-        camera.position.y = Math.max(1.2, Math.min(floors.length * FLOOR_H + 8, camera.position.y));
-        controls.target.y = Math.max(0.6, Math.min(floors.length * FLOOR_H + 8, controls.target.y));
-      }
-      controls.update();
-      return;
-    }
+    // Walk mode drives the camera itself (walk/WalkController.tsx).
+    if (cameraMode === 'visitor') return;
 
     // Orbit Cutaway mode smooth glide
     if (gliding.current) {
@@ -147,6 +106,7 @@ export function TowerCameraRig({
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={cameraMode !== 'visitor'}
       enableDamping
       dampingFactor={0.08}
       minDistance={4.5}
