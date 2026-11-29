@@ -882,6 +882,290 @@ body,
   transform: translateX(-50%) rotate(45deg);
 }
 
+/* ---------- walk mode ---------- */
+/* Night-time signage: dark glass, the same elevator-button yellow, condensed numerals. Nothing here takes clicks
+   except the start card and the elevator panel, so the mouse always reaches the canvas. */
+
+.sh-hud.is-walking-locked .sh-directory,
+.sh-hud.is-walking-locked .sh-strip,
+.sh-hud.is-walking-locked .sh-people,
+.sh-hud.is-walking .sh-footline { display: none; }
+
+.sh-walk {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 21;
+  color: #f3f4f1;
+  font-family: var(--font-ui);
+}
+.sh-walk kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin: 0 2px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--signal);
+  color: #1e2327;
+  font: 700 11px/1.5 var(--font-ui);
+  text-align: center;
+}
+
+.sh-compass {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.sh-compass-track {
+  position: relative;
+  width: 460px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(14, 18, 24, 0), rgba(14, 18, 24, 0.62) 18%, rgba(14, 18, 24, 0.62) 82%, rgba(14, 18, 24, 0));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.sh-compass-strip,
+.sh-compass-markers { position: absolute; inset: 0; will-change: transform; }
+.sh-compass-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 7px;
+  background: rgba(243, 244, 241, 0.45);
+}
+.sh-compass-tick.is-major { height: 11px; background: rgba(243, 244, 241, 0.8); }
+.sh-compass-tick b {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  transform: translateX(-50%);
+  font: 600 15px/1 var(--font-num);
+  letter-spacing: 0.04em;
+}
+.sh-compass-markers > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: opacity 0.2s;
+}
+.sh-compass-person {
+  top: 4px !important;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border: 1.5px solid rgba(14, 18, 24, 0.9);
+  border-radius: 50%;
+  background: var(--dot);
+}
+.sh-compass-place {
+  top: 2px !important;
+  margin-left: -16px;
+  font: 600 10.5px/1 var(--font-num);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--signal);
+  white-space: nowrap;
+}
+.sh-compass-place em { display: block; margin-top: 1px; color: rgba(243, 244, 241, 0.7); font-style: normal; }
+.sh-compass-caret {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: linear-gradient(180deg, transparent 40%, var(--signal));
+}
+.sh-compass-heading {
+  font: 600 13px/1 var(--font-num);
+  letter-spacing: 0.1em;
+  color: var(--signal);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.sh-walk-floor {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 8px;
+  background: rgba(14, 18, 24, 0.62);
+  font: 600 14px/1 var(--font-ui);
+}
+.sh-walk-floor span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--floor-accent);
+  color: #fff;
+  font: 700 16px/1 var(--font-num);
+}
+.sh-hud.is-walking:not(.is-walking-locked) ~ .sh-walk .sh-walk-floor { display: none; }
+/* With the mouse free the top bar is back: the compass sits under it. */
+.sh-hud.is-walking:not(.is-walking-locked) ~ .sh-walk .sh-compass { top: 66px; }
+
+.sh-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 1.5px solid rgba(243, 244, 241, 0);
+  border-radius: 50%;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.sh-crosshair i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: #f3f4f1;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.sh-crosshair.is-active { border-color: var(--signal); transform: scale(1.15); }
+
+.sh-walk-prompt {
+  position: absolute;
+  top: calc(50% + 30px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 8px;
+  border-radius: 8px;
+  background: rgba(14, 18, 24, 0.7);
+  font: 600 14px/1.2 var(--font-ui);
+  white-space: nowrap;
+}
+.sh-walk-prompt.is-quiet { padding-left: 14px; color: rgba(243, 244, 241, 0.8); }
+
+.sh-walk-start {
+  pointer-events: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+  padding: 18px 22px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(14, 18, 24, 0.78);
+  color: #f3f4f1;
+  font: 500 13px/1.5 var(--font-ui);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+}
+.sh-walk-start strong { font: 700 20px/1.2 var(--font-ui); color: var(--signal); }
+.sh-walk-start:hover { background: rgba(14, 18, 24, 0.86); }
+.sh-walk-start:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+
+.sh-walk-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(14, 18, 24, 0.5);
+  font-size: 12px;
+  color: rgba(243, 244, 241, 0.82);
+  white-space: nowrap;
+}
+
+.sh-lift {
+  pointer-events: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 280px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.sh-lift header { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.sh-lift header strong { font: 700 16px/1.2 var(--font-ui); }
+.sh-lift header small { color: var(--ink-soft); font-size: 12px; }
+.sh-lift ol { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sh-lift ol button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px 5px 5px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: 600 13.5px/1.2 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.sh-lift ol button:hover:not(:disabled) { border-color: var(--signal-deep); background: #fff8dc; }
+.sh-lift ol button:disabled { opacity: 0.55; cursor: default; }
+.sh-lift-code {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--floor-accent);
+  font: 700 15px/1 var(--font-num);
+}
+.sh-lift-close {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--paper-well);
+  color: var(--ink-soft);
+  font: 600 13px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.sh-quality select {
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 12.5px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .sh-compass-track { width: 300px; }
+  .sh-walk-keys { display: none; }
+}
+
 /* ---------- small screens ---------- */
 
 @media (max-width: 1100px) {
@@ -925,4 +1209,5 @@ body,
   .sh-spin,
   .sh-stage.is-listening .sh-status .sh-dot { animation: none; }
   .sh-thread { scroll-behavior: auto; }
+  .sh-crosshair { transition: none; }
 }

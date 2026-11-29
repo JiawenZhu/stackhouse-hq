@@ -159,6 +159,53 @@ Instead of losing spoken bug reports in ephemeral chat, Nano acts as each reposi
 - **Ground — `G The Commons`:** Artisan espresso bar, spiral slide landing zone, granite sidewalk plaza, sculpted clearcoat vehicles, and passing avenue traffic framed by a custom GLSL Rayleigh/Mie sky dome (Day / Vice-City Dusk / Night) and instanced city skyline with `N8AOPostPass` ambient occlusion.
 - **Lobby directory HUD:** a building-directory panel lists every floor with a coloured dot per agent's state (coding, thinking, free), next to a people list you can search, so you can find an agent without flying around ([`client/src/hq/hud/TowerHud.tsx`](./client/src/hq/hud/TowerHud.tsx)). It adapts to phones.
 
+### 6. Graphics and Walk Mode
+
+**The look.** Light, air and lens are built to read like a game rather than a diagram
+([`scene/EnvironmentLighting.tsx`](./client/src/hq/scene/EnvironmentLighting.tsx),
+[`scene/PostPipeline.tsx`](./client/src/hq/scene/PostPipeline.tsx)):
+- a low sun that reaches deep into the open-fronted floors, with soft PCF shadows whose frustum tightens around what
+  you're looking at (the whole tower, one floor, or the few metres around you) and snaps to whole texels so edges
+  don't crawl;
+- reflections rendered from the same sky you see (drifting clouds, a sun disc, Day / Dusk / Night), exponential fog,
+  and a pool of six ceiling lights that follows your focus (the light count never changes, so nothing recompiles);
+- floors, walls and decks with generated normal and roughness maps (oak planks, stone tiles with grout, board-formed
+  concrete, brick), anisotropic filtering;
+- **Rain** (the cloud button by Day / Dusk / Night): GPU rain that falls everywhere but under the roof, an overcast sky,
+  denser fog and wet, glossy decks and streets; dust drifting through the rooms;
+- post-processing: N8AO ambient occlusion, bloom from anything brighter than white, ACES tone mapping, a light colour
+  grade, a vignette and, on High, a faint lens fringe and film grain.
+
+**Graphics quality** (top bar, saved per browser): **Low** draws straight to the screen with no post-processing,
+**Medium** adds AO, bloom and SMAA at up to 1.5× resolution, **High** adds 4× MSAA, 4096 px shadows, the lens finish and
+up to 2× resolution. **Auto** (the default) starts on Medium (Low on phones and 4-core machines), steps down after
+three slow seconds and tries one step up after a long smooth spell, giving up on a step that didn't hold
+([`quality.ts`](./client/src/hq/quality.ts)). The tier is on `window.__stackhouseStats`.
+
+**Walk mode** (`Walk` in the top bar) puts you in the tower in first person
+([`walk/WalkController.tsx`](./client/src/hq/walk/WalkController.tsx), rules in
+[`walk/walkPhysics.ts`](./client/src/hq/walk/walkPhysics.ts)):
+
+| Control | |
+| --- | --- |
+| Click the view | capture the mouse (pointer lock); **Esc** lets it go and brings the panels back |
+| Mouse | look around (where the mouse can't be captured: drag to look, arrow keys turn) |
+| **W A S D** | walk; **Shift** runs, **Space** jumps |
+| **E** (or click, or Enter) | talk to whoever is under the crosshair (opens the voice chat), call the elevator, ride the slide |
+| **PgUp / PgDn** (or **]** / **[**) | take the elevator up or down a floor; clicking a floor in the directory rides there |
+| Gamepad | left stick walks, right stick looks, A jumps, X talks / uses |
+
+You collide with desks, walls, railings and people; walk up the curved stairs between floors (the slabs are open over
+each flight, with glass guards around the stairwell), ride the glass elevator (its cab rides with you), or take the
+spiral slide from The Studio down to The Commons. The camera moves like a person: head bob, a dip when you land, a
+slight lean into strafes, a wider view when you run. The HUD has a compass with a marker for everyone on your floor
+and the lift and slide with distances, the floor you're on, a crosshair that opens up when E would do something, and
+the elevator's floor buttons. Orbit and Follow work as before. QA can place the walker with
+`window.__stackhouseWalk.teleport(x, y, z, yaw, pitch)`.
+
+The look and walk mode take their cues from first-person browser games (a custom HDR post chain, pointer-lock input
+with drag and arrow-key fallbacks, head bob and landing feel); the code here is written for StackHouse.
+
 ---
 
 ## Cloud Firestore Data Model & Security

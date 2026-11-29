@@ -351,8 +351,8 @@ function RecLoungeFloor({ y, agents }: { y: number; agents: RepoAgent[] }) {
         </mesh>
       </group>
 
-      {/* Lounge Sofas & TV Corner (back left) */}
-      <group position={[-7.2, 0, -2.9]}>
+      {/* Lounge Sofas & TV Corner (back wall, clear of the stairwell) */}
+      <group position={[-0.6, 0, -2.9]}>
         <mesh position={[0, 0.34, 0.9]} material={p.leatherCaramel} castShadow receiveShadow>
           <boxGeometry args={[2.5, 0.42, 0.88]} />
         </mesh>
@@ -638,7 +638,7 @@ function RooftopSkyGarden({ y, agents }: { y: number; agents: RepoAgent[] }) {
       ))}
 
       {/* Raised cedar planters & lush greenery */}
-      {[-6.2, -1.8, 2.8].map((px, i) => (
+      {[-2.6, 1.8, 6.2].map((px, i) => (
         <group key={i} position={[px, 0, -2.7]}>
           <mesh position={[0, 0.34, 0]} material={p.cedarDeck} castShadow receiveShadow>
             <boxGeometry args={[3.4, 0.68, 1.25]} />
@@ -702,7 +702,7 @@ function RooftopSkyGarden({ y, agents }: { y: number; agents: RepoAgent[] }) {
           <cylinderGeometry args={[0.14, 0.16, 0.96, 12]} />
         </mesh>
         {/* Subtle rising wispy smoke particles */}
-        <group ref={smokeGroupRef} position={[0.35, 0, 0]}>
+        <group ref={smokeGroupRef} position={[0.35, 0, 0]} userData={{ noCollide: true }}>
           {smokeSeeds.map((_, i) => (
             <mesh key={i}>
               <sphereGeometry args={[1, 8, 8]} />

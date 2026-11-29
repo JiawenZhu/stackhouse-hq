@@ -13,6 +13,94 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   return [c, ctx];
 }
 
+/** A tangent-space normal map from a canvas' brightness (dark = low), so seams, grain and mortar catch the light. */
+function heightToNormal(src: HTMLCanvasElement, strength: number, invert = false): THREE.CanvasTexture {
+  const w = src.width;
+  const h = src.height;
+  const data = src.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const v = (data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) / 255;
+    lum[i] = invert ? 1 - v : v;
+  }
+  const [c, ctx] = makeCanvas(w, h);
+  const out = ctx.createImageData(w, h);
+  const at = (x: number, y: number) => lum[((y + h) % h) * w + ((x + w) % w)];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1)) * strength;
+      const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1)) * strength;
+      const len = Math.hypot(dx, dy, 1);
+      const o = (y * w + x) * 4;
+      out.data[o] = ((-dx / len) * 0.5 + 0.5) * 255;
+      out.data[o + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      out.data[o + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      out.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** A roughness map: soft blotches around a base value (green channel), so floors show scuffs and polish. */
+function makeRoughnessTexture(base: number, variance: number, blotches = 260): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  const g = Math.round(base * 255);
+  ctx.fillStyle = `rgb(${g},${g},${g})`;
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < blotches; i++) {
+    const v = Math.round(Math.max(0, Math.min(1, base + (Math.random() * 2 - 1) * variance)) * 255);
+    const r = 6 + Math.random() * 28;
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${v},${v},${v},0.5)`);
+    grad.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** A surface with colour, relief and roughness sharing one tiling. */
+function surface(
+  map: THREE.CanvasTexture,
+  opts: { relief: number; invert?: boolean; roughness: number; roughVar: number; metalness: number },
+): THREE.MeshStandardMaterial {
+  const normalMap = heightToNormal(map.image as HTMLCanvasElement, opts.relief, opts.invert);
+  const roughnessMap = makeRoughnessTexture(1, opts.roughVar);
+  for (const t of [normalMap, roughnessMap]) t.repeat.copy(map.repeat);
+  return new THREE.MeshStandardMaterial({
+    map,
+    normalMap,
+    roughnessMap,
+    roughness: opts.roughness,
+    metalness: opts.metalness,
+  });
+}
+
+/** Sharper textures at grazing angles (the floors in walk mode); the HUD's graphics tier sets it. */
+export function setPaletteAnisotropy(level: number): void {
+  if (!cachedPalette) return;
+  for (const m of Object.values(cachedPalette)) {
+    const mat = m as THREE.MeshStandardMaterial;
+    for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) {
+      if (t && t.anisotropy !== level) {
+        t.anisotropy = level;
+        t.needsUpdate = true;
+      }
+    }
+  }
+}
+
 function makeWoodTexture(base: string, grain: string, plankLines: string, repeatX = 4, repeatY = 2): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 512);
   ctx.fillStyle = base;
@@ -32,6 +120,15 @@ function makeWoodTexture(base: string, grain: string, plankLines: string, repeat
       ctx.moveTo(0, gy);
       ctx.bezierCurveTo(170, gy + Math.sin(i + g) * 3, 340, gy - Math.cos(i + g) * 3, 512, gy);
       ctx.stroke();
+    }
+    // Each plank its own tone, with fine grain
+    ctx.fillStyle = Math.random() < 0.5 ? `rgba(0,0,0,${0.03 + Math.random() * 0.07})` : `rgba(255,240,220,${0.02 + Math.random() * 0.05})`;
+    ctx.fillRect(0, y, 512, ph);
+    for (let g = 0; g < 90; g++) {
+      const gx = Math.random() * 512;
+      const gy = y + Math.random() * ph;
+      ctx.fillStyle = `rgba(40,20,8,${0.04 + Math.random() * 0.06})`;
+      ctx.fillRect(gx, gy, 18 + Math.random() * 60, 1);
     }
     // Plank seam
     ctx.fillStyle = plankLines;
@@ -75,6 +172,54 @@ function makeConcreteTexture(base = '#94989d', dark = '#7e8389', repeatX = 2, re
       ctx.arc(x, y, 4, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Large-format stone tiles: soft mottling and veins in each tile, thin grout between them. */
+function makeStoneTileTexture(base: string, vein: string, grout: string, tiles: number, repeatX: number, repeatY: number): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 512);
+  const size = 512 / tiles;
+  for (let ty = 0; ty < tiles; ty++) {
+    for (let tx = 0; tx < tiles; tx++) {
+      const x = tx * size;
+      const y = ty * size;
+      ctx.fillStyle = base;
+      ctx.fillRect(x, y, size, size);
+      ctx.fillStyle = Math.random() < 0.5 ? `rgba(0,0,0,${Math.random() * 0.06})` : `rgba(255,255,255,${Math.random() * 0.06})`;
+      ctx.fillRect(x, y, size, size);
+      // Soft-edged mottling (hard-edged spots would read as bubbles once the normal map picks them up).
+      for (let m = 0; m < 26; m++) {
+        const r = 8 + Math.random() * 26;
+        const cx = x + Math.random() * size;
+        const cy = y + Math.random() * size;
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+        const tone = Math.random() < 0.5 ? '0,0,0' : '255,255,255';
+        g.addColorStop(0, `rgba(${tone},0.05)`);
+        g.addColorStop(1, `rgba(${tone},0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      }
+      ctx.strokeStyle = vein;
+      ctx.lineWidth = 0.8;
+      for (let v = 0; v < 3; v++) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + Math.random() * size);
+        ctx.bezierCurveTo(x + size * 0.3, y + Math.random() * size, x + size * 0.7, y + Math.random() * size, x + size, y + Math.random() * size);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.fillStyle = grout;
+  for (let i = 0; i <= tiles; i++) {
+    ctx.fillRect(i * size - 1.5, 0, 3, 512);
+    ctx.fillRect(0, i * size - 1.5, 512, 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -250,23 +395,23 @@ export function getPbrPalette(): PbrPalette {
   const walnutTex = makeWoodTexture('#5c3d28', 'rgba(28,15,8,0.26)', 'rgba(18,10,5,0.46)', 6, 3);
   const cedarTex = makeWoodTexture('#9d6b43', 'rgba(58,34,16,0.25)', 'rgba(42,24,10,0.46)', 6, 3);
   const concreteTex = makeConcreteTexture('#8a9099', '#6e757f', 2, 3);
-  const slateTex = makeConcreteTexture('#2c333f', '#1d222b', 4, 2);
-  const travertineTex = makeConcreteTexture('#ddd4c6', '#c2b6a4', 5, 2);
+  const slateTex = makeStoneTileTexture('#2c333f', 'rgba(120,135,155,0.16)', '#161a21', 4, 6, 3);
+  const travertineTex = makeStoneTileTexture('#d9d0c1', 'rgba(150,130,100,0.18)', '#a89c8a', 4, 6, 3);
   const brickTex = makeBrickTexture();
   const marbleTex = makeMarbleTexture();
   const pingPongTex = makePingPongTexture();
   const wbTex = makeWhiteboardTexture();
 
   cachedPalette = {
-    oakFloor: new THREE.MeshStandardMaterial({ map: oakTex, bumpMap: oakTex, bumpScale: 0.015, roughness: 0.4, metalness: 0.04 }),
-    blondeOak: new THREE.MeshStandardMaterial({ map: blondeTex, bumpMap: blondeTex, bumpScale: 0.014, roughness: 0.44, metalness: 0.03 }),
-    darkWalnut: new THREE.MeshStandardMaterial({ map: walnutTex, bumpMap: walnutTex, bumpScale: 0.018, roughness: 0.34, metalness: 0.06 }),
-    cedarDeck: new THREE.MeshStandardMaterial({ map: cedarTex, bumpMap: cedarTex, bumpScale: 0.022, roughness: 0.58, metalness: 0.02 }),
-    slateFloor: new THREE.MeshStandardMaterial({ map: slateTex, bumpMap: slateTex, bumpScale: 0.012, roughness: 0.36, metalness: 0.14 }),
-    travertineFloor: new THREE.MeshStandardMaterial({ map: travertineTex, bumpMap: travertineTex, bumpScale: 0.014, roughness: 0.32, metalness: 0.04 }),
-    concrete: new THREE.MeshStandardMaterial({ map: concreteTex, bumpMap: concreteTex, bumpScale: 0.028, roughness: 0.78, metalness: 0.05 }),
+    oakFloor: surface(oakTex, { relief: 2.2, roughness: 0.42, roughVar: 0.22, metalness: 0.03 }),
+    blondeOak: surface(blondeTex, { relief: 2.0, roughness: 0.46, roughVar: 0.2, metalness: 0.02 }),
+    darkWalnut: surface(walnutTex, { relief: 2.6, roughness: 0.36, roughVar: 0.2, metalness: 0.05 }),
+    cedarDeck: surface(cedarTex, { relief: 3.2, roughness: 0.6, roughVar: 0.25, metalness: 0.02 }),
+    slateFloor: surface(slateTex, { relief: 0.9, roughness: 0.38, roughVar: 0.26, metalness: 0.12 }),
+    travertineFloor: surface(travertineTex, { relief: 0.9, roughness: 0.34, roughVar: 0.24, metalness: 0.03 }),
+    concrete: surface(concreteTex, { relief: 2.4, roughness: 0.8, roughVar: 0.18, metalness: 0.04 }),
     concreteDark: new THREE.MeshStandardMaterial({ color: '#262b34', roughness: 0.72, metalness: 0.16 }),
-    brickPier: new THREE.MeshStandardMaterial({ map: brickTex, bumpMap: brickTex, bumpScale: 0.038, roughness: 0.84, metalness: 0.02 }),
+    brickPier: surface(brickTex, { relief: 3.5, invert: true, roughness: 0.86, roughVar: 0.12, metalness: 0.01 }),
     terracottaWall: new THREE.MeshStandardMaterial({ color: '#c4684b', roughness: 0.82, metalness: 0.02 }),
     warmPlaster: new THREE.MeshStandardMaterial({ color: '#e6dfd4', roughness: 0.86, metalness: 0.01 }),
     darkSlateWall: new THREE.MeshStandardMaterial({ color: '#1c222d', roughness: 0.74, metalness: 0.14 }),

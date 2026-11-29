@@ -5,11 +5,16 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RiggedAvatar } from './avatars/RiggedAvatar';
 import { TowerHud } from './hud/TowerHud';
+import { WalkHud } from './hud/WalkHud';
 import { useHqStore } from './hqStore';
+import { TIERS, autoSample, newAuto } from './quality';
 import { EnvironmentLighting } from './scene/EnvironmentLighting';
 import { FloorFacilities } from './scene/FloorFacilities';
 import { TowerCameraRig } from './scene/TowerCameraRig';
 import { TowerStructure } from './scene/TowerStructure';
+import { setPaletteAnisotropy } from './scene/pbrMaterials';
+import { WalkController } from './walk/WalkController';
+import { useWalkHud } from './walk/walkState';
 import './hq.css';
 
 // The voice chat (Kokoro TTS, speech recognition, Firebase AI Logic, the big portrait) loads only when someone opens
@@ -17,11 +22,12 @@ import './hq.css';
 const loadVoiceModal = () => import('../components/AgentVoiceModal');
 const AgentVoiceModal = lazy(() => loadVoiceModal().then((m) => ({ default: m.AgentVoiceModal })));
 
-/** Lightweight 60 FPS telemetry probe exposing draw calls, triangles, and rolling FPS on window.__stackhouseStats. */
+/** Telemetry on window.__stackhouseStats (FPS, draw calls, triangles), and the frame rate fed to Auto graphics. */
 function PerfTelemetry() {
   const gl = useThree((s) => s.gl);
   const frames = useRef(0);
   const lastAt = useRef(performance.now());
+  const auto = useRef(newAuto(useHqStore.getState().tier));
 
   useFrame(() => {
     frames.current += 1;
@@ -31,8 +37,16 @@ function PerfTelemetry() {
       const fps = Math.round((frames.current * 1000) / elapsed);
       frames.current = 0;
       lastAt.current = now;
+      const { quality, tier, setAutoTier } = useHqStore.getState();
+      // Under 5 FPS is a throttled background tab, not a slow GPU: don't let it pull the tier down.
+      if (quality === 'auto' && document.visibilityState === 'visible' && fps >= 5) {
+        if (auto.current.tier !== tier) auto.current = newAuto(tier);
+        auto.current = autoSample(auto.current, fps);
+        if (auto.current.tier !== tier) setAutoTier(auto.current.tier);
+      }
       (window as unknown as Record<string, unknown>).__stackhouseStats = {
         fps,
+        tier,
         calls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
         geometries: gl.info.memory.geometries,
@@ -58,6 +72,16 @@ export function StackHouseApp() {
   const selectAgent = useHqStore((s) => s.selectAgent);
   const dispatchTask = useHqStore((s) => s.dispatchTask);
   const celebrateAgent = useHqStore((s) => s.celebrateAgent);
+  const tier = useHqStore((s) => s.tier);
+  const weather = useHqStore((s) => s.weather);
+  const spec = TIERS[tier];
+  const collisionRoot = useRef<THREE.Group | null>(null);
+  const walking = cameraMode === 'visitor';
+  const walkLevel = useWalkHud((s) => s.level);
+
+  useEffect(() => {
+    setPaletteAnisotropy(spec.anisotropy);
+  }, [spec.anisotropy, floors.length]);
 
   useEffect(() => connect(), [connect]);
 
@@ -82,29 +106,42 @@ export function StackHouseApp() {
     <div className="sh-root">
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={spec.dpr}
         camera={{ fov: 44, near: 0.2, far: 260, position: [1.2, 16, 47] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.02;
+          gl.toneMappingExposure = 1.0;
           gl.shadowMap.enabled = true;
-          gl.shadowMap.type = THREE.PCFSoftShadowMap;
+          // PCF with a per-light radius: the soft edges come from the light's shadow.radius (scene/EnvironmentLighting).
+          gl.shadowMap.type = THREE.PCFShadowMap;
         }}
         onPointerMissed={() => {
           if (selectedAgentId) selectAgent(null);
         }}
       >
         <Suspense fallback={null}>
-          <EnvironmentLighting mode={lighting} floors={floors} bloomEnabled={bloomEnabled} />
-          <TowerStructure floors={floors} agents={agents} />
-          <FloorFacilities floors={floors} agents={agents} lighting={lighting} />
+          <EnvironmentLighting
+            mode={lighting}
+            floors={floors}
+            bloomEnabled={bloomEnabled}
+            spec={spec}
+            weather={weather}
+            walking={walking}
+            selectedFloorIndex={selectedFloorIndex}
+          />
+          {/* Everything walk mode can bump into (walk/WalkController.tsx reads its meshes' boxes). */}
+          <group ref={collisionRoot}>
+            <TowerStructure floors={floors} agents={agents} />
+            <FloorFacilities floors={floors} agents={agents} lighting={lighting} />
+          </group>
           {agents.map((agent) => (
             <RiggedAvatar
               key={agent.id}
               agent={agent}
               selected={agent.id === selectedAgentId}
-              showPills={showPills}
+              // Walking, only the name tags on your own floor: the rest would show through the slabs.
+              showPills={showPills && (!walking || agent.location.floorIndex === walkLevel)}
               onSelect={(clicked) => selectAgent(clicked.id)}
             />
           ))}
@@ -115,6 +152,7 @@ export function StackHouseApp() {
             selectedAgentId={selectedAgentId}
             cameraMode={cameraMode}
           />
+          <WalkController active={walking} floors={floors} agents={agents} collisionRoot={collisionRoot} />
           <PerfTelemetry />
         </Suspense>
       </Canvas>
@@ -126,6 +164,7 @@ export function StackHouseApp() {
       )}
 
       <TowerHud />
+      {walking && <WalkHud />}
 
       {selectedAgent && (
         <Suspense fallback={<div className="sh-loading-banner">Opening voice chat…</div>}>

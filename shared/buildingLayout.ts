@@ -15,6 +15,27 @@ export const ELEVATOR_POS = { x: -9.3, z: -3.1 } as const;
 export const STAIRS_BOT_POS = { x: -6.8, z: 1.9 } as const;
 export const STAIRS_TOP_POS = { x: -6.8, z: -2.4 } as const;
 
+/** The stair flights' shared shape: the slab holes, the stair meshes and walk mode all read these. */
+export const STAIR_HALF_W = 0.8;
+export const STAIR_CURVE = 0.9;
+/** Every slab above the ground is open over the flight arriving from below, from this point (0 = bottom) to its top. */
+export const STAIRWELL_FROM_T = 0.3;
+/** The slide's round opening in the slabs of Floors 01 and 02, and the guard around it. */
+export const SLIDE_HOLE_R = 2.05;
+/** Half the elevator shaft's width: its square opening in every slab above the ground. */
+export const ELEVATOR_HALF = 1.0;
+
+/** How far up a flight a point is: 0 at its bottom step (front), 1 at its top (back). */
+export function stairT(z: number): number {
+  return (STAIRS_BOT_POS.z - z) / (STAIRS_BOT_POS.z - STAIRS_TOP_POS.z);
+}
+
+/** The flight's centre line bows sideways along its run. */
+export function stairCenterX(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return STAIRS_BOT_POS.x + Math.sin(c * Math.PI) * STAIR_CURVE;
+}
+
 /** Spiral slide starts on Floor 02 (The Studio) and lands on Ground Floor (G The Commons). */
 export const SLIDE_START_FLOOR = 2;
 export const SLIDE_END_FLOOR = 0;
