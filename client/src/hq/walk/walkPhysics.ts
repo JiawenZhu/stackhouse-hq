@@ -329,22 +329,22 @@ export function stepBody(world: WalkWorld, body: Body, vx: number, vz: number, j
 export function pickLookTarget(
   eye: { x: number; y: number; z: number },
   dir: { x: number; y: number; z: number },
-  people: Array<{ id: string; x: number; y: number; z: number }>,
-  maxDist = 5.5,
+  people: Array<{ id: string; x: number; y: number; z: number; /** Chest height above their feet (lower seated). */ chest?: number }>,
+  maxDist = 7,
 ): string | null {
   let best: string | null = null;
   let bestScore = Infinity;
   for (const p of people) {
     if (Math.abs(p.y + BODY.eye - eye.y) > 2.2) continue;
     const dx = p.x - eye.x;
-    const dy = p.y + 1.15 - eye.y;
+    const dy = p.y + (p.chest ?? 1.15) - eye.y;
     const dz = p.z - eye.z;
     const d = Math.hypot(dx, dy, dz);
     if (d > maxDist || d < 0.05) continue;
     const cos = (dx * dir.x + dy * dir.y + dz * dir.z) / d;
     const angle = Math.acos(Math.max(-1, Math.min(1, cos)));
-    // A body is about half a metre wide: allow more angle up close.
-    if (angle > Math.atan2(0.45, d) + 0.06) continue;
+    // A body is about half a metre wide (and a head and legs tall): allow more angle up close.
+    if (angle > Math.atan2(0.55, d) + 0.07) continue;
     const score = angle + d * 0.02;
     if (score < bestScore) {
       bestScore = score;

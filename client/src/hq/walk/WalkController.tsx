@@ -33,6 +33,7 @@ import {
   smoothstep,
   stepBody,
 } from './walkPhysics';
+import { talkLive } from '../avatars/conversation';
 import { type WalkPrompt, useWalkHud, walkLive } from './walkState';
 
 const WALK_FOV = 72;
@@ -284,6 +285,8 @@ export function WalkController({
       },
       state: () => ({ ...body.current, yaw: look.current.yaw, pitch: look.current.pitch, prompt: prompt.current }),
       boxes: () => boxes.current.map((b) => b.length),
+      /** The conversation state the open chat publishes (hq/avatars/conversation.ts). */
+      talk: talkLive,
     };
     return () => {
       delete w.__stackhouseWalk;
@@ -417,6 +420,23 @@ export function WalkController({
       const use = !!gp.buttons[2]?.pressed;
       if (use && !pad.current.useHeld) actions.current.interact();
       pad.current.useHeld = use;
+    }
+
+    // In a chat, turn to face them, keeping them a little left of centre (the chat panel is on the right).
+    const talkingTo = blocked.current ? agentsRef.current.find((a) => a.id === useHqStore.getState().selectedAgentId) : null;
+    if (talkingTo && !ride.current) {
+      const b0 = body.current;
+      const dx = talkingTo.location.x - b0.x;
+      const dz = talkingTo.location.z - b0.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.4) {
+        const headY = talkingTo.location.y + (talkingTo.anim === 'sit_type' ? 1.2 : 1.55);
+        const wantYaw = Math.atan2(-dx, -dz) - Math.min(0.22, 0.7 / dist);
+        const wantPitch = Math.atan2(headY - (b0.y + BODY.eye), dist);
+        const k = 1 - Math.exp(-4 * dt);
+        L.yaw = lerpAngle(L.yaw, wantYaw, k);
+        L.pitch = THREE.MathUtils.lerp(L.pitch, Math.max(-0.6, Math.min(0.4, wantPitch)), k);
+      }
     }
 
     // Look: mouse / drag deltas plus the arrow keys.
@@ -597,7 +617,13 @@ export function WalkController({
     let next: WalkPrompt = null;
     if (!r) {
       camera.getWorldDirection(tmp.dir);
-      const people = agentsRef.current.map((a) => ({ id: a.id, x: a.location.x, y: a.location.y, z: a.location.z }));
+      const people = agentsRef.current.map((a) => ({
+        id: a.id,
+        x: a.location.x,
+        y: a.location.y,
+        z: a.location.z,
+        chest: a.anim === 'sit_type' ? 0.85 : 1.15,
+      }));
       const who = pickLookTarget(camera.position, tmp.dir, people);
       if (who) {
         const a = agentsRef.current.find((x) => x.id === who);

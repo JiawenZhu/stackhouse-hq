@@ -221,6 +221,29 @@ body,
   box-shadow: var(--lift);
 }
 
+/* Folded while a chat is open: a small tab in the same corner. */
+.sh-directory[hidden] { display: none; }
+.sh-directory-tab {
+  pointer-events: auto;
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 13px/1 var(--font-ui);
+  box-shadow: var(--lift);
+  cursor: pointer;
+}
+.sh-directory-tab .sh-floor-num { width: 30px; height: 30px; font-size: 16px; }
+.sh-directory-tab:hover { background: var(--paper-raised); }
+.sh-directory-tab:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+
 .sh-directory-head { padding: 0 8px 12px; }
 .sh-directory-head h1 {
   margin: 0;

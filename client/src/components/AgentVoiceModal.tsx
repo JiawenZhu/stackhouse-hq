@@ -22,6 +22,7 @@ import type { AgentHandoff, RepoAgent, RuntimeKind, VoiceBackendStatus, VoiceTas
 import type { HybridInferenceMode } from '../../../shared/firebaseSchema';
 import { syncMarkdownDocToFirestore } from '../firebase/hybridAiService';
 import { ExpressivePortrait } from '../hq/avatars/ExpressivePortrait';
+import { talkLive } from '../hq/avatars/conversation';
 import { useHqStore } from '../hq/hqStore';
 import { Markdown } from '../ui/Markdown';
 import { useAgentVoice } from '../voice/useAgentVoice';
@@ -308,6 +309,21 @@ export function AgentVoiceModal({
     },
   );
 
+  // The person in the 3D tower talks, listens and thinks along with this call (hq/avatars/RiggedAvatar.tsx).
+  useEffect(() => {
+    talkLive.agentId = agent?.id ?? null;
+    talkLive.callState = voice.callState;
+    talkLive.readViseme = voice.readViseme;
+  }, [agent?.id, voice.callState, voice.readViseme]);
+  useEffect(
+    () => () => {
+      talkLive.agentId = null;
+      talkLive.callState = 'idle';
+      talkLive.readViseme = null;
+    },
+    [],
+  );
+
   useEffect(() => {
     if (scrollRef.current && activeTab === 'chat') scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [voice.transcript, voice.heardInterim, activeTab]);
@@ -375,6 +391,10 @@ export function AgentVoiceModal({
 
   const firstIssue = agent.repo.openIssues[0];
   const suggestions: Array<{ label: string; prompt: string }> = [
+    {
+      label: 'What can you do?',
+      prompt: `What can you do for me on ${agent.repo.name}, and what work could you take on next?`,
+    },
     { label: 'What’s done, what’s left?', prompt: 'Tell me what has been fixed and what is still open right now.' },
     firstIssue
       ? { label: `Fix #${firstIssue.number}`, prompt: `Fix issue #${firstIssue.number}: ${firstIssue.title} and open a PR` }

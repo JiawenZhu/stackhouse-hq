@@ -6,7 +6,7 @@
 // Walking with the mouse captured, all of it steps aside for the walk HUD (hud/WalkHud.tsx).
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, CloudRain, Moon, RefreshCw, Search, Sun, Sunset } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, CloudRain, Moon, RefreshCw, Search, Sun, Sunset } from 'lucide-react';
 import type { AgentState, BuildingFloor, CameraViewMode, LightingMode, RepoAgent } from '../../../../shared/hqTypes';
 import { useHqStore } from '../hqStore';
 import type { QualitySetting } from '../quality';
@@ -72,6 +72,10 @@ export function TowerHud() {
   const [now, setNow] = useState(() => Date.now());
   const [feedTab, setFeedTab] = useState<'agents' | 'activity'>('agents');
   const [search, setSearch] = useState('');
+  // While you talk to someone the directory folds out of the way (a small tab brings it back for this chat).
+  const [dirDuringChat, setDirDuringChat] = useState(false);
+  useEffect(() => setDirDuringChat(false), [selectedAgentId]);
+  const dirFolded = !!selectedAgentId && !dirDuringChat;
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 15_000);
@@ -111,7 +115,23 @@ export function TowerHud() {
       className={`sh-hud ${selectedAgentId ? 'has-voice' : ''} ${walking ? 'is-walking' : ''} ${walking && walkLocked ? 'is-walking-locked' : ''}`}
       aria-label={`${companyName} controls`}
     >
-      <nav className="sh-directory" aria-label="Floors">
+      {dirFolded && (
+        <button
+          type="button"
+          className="sh-directory-tab"
+          onClick={() => setDirDuringChat(true)}
+          aria-label="Show the floors"
+          aria-expanded={false}
+          style={{ ['--floor-accent' as string]: floors.find((f) => f.index === selectedFloorIndex)?.accentColor }}
+        >
+          <span className="sh-floor-num">
+            {floors.find((f) => f.index === selectedFloorIndex)?.code ?? '≡'}
+          </span>
+          Floors
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+      )}
+      <nav className="sh-directory" aria-label="Floors" hidden={dirFolded}>
         <header className="sh-directory-head">
           <h1>{companyName}</h1>
           <p>

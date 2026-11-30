@@ -1,6 +1,8 @@
 // Realistic-proportioned articulated PBR 3D humanoid avatar + high-detail close-up portrait rig
 // supporting smooth skeletal animations (idle, walk, sit_type, talk_gesture, play_pool,
 // play_ping_pong, drink_coffee, slide_down, smoke_idle, dance) and audio-reactive lip-sync.
+// In a conversation (its voice chat open) a person stays put, stands, turns to face you and talks with their hands,
+// listens, thinks; pointed at (hovered, or under walk mode's crosshair) they look round at you and wave.
 
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -8,6 +10,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { AgentAnim, AvatarAppearance, RepoAgent } from '../../../../shared/hqTypes';
 import type { VisemeFrame } from '../../voice/speakers';
+import { neckPitch, neckTurn, talkLive, waveAmount, wrapAngle, yawToward } from './conversation';
 
 function HairMesh({ appearance }: { appearance: AvatarAppearance }) {
   const mat = useMemo(
@@ -82,11 +85,14 @@ function HairMesh({ appearance }: { appearance: AvatarAppearance }) {
 export function RiggedAvatar({
   agent,
   selected,
+  noticed = false,
   showPills,
   onSelect,
 }: {
   agent: RepoAgent;
   selected: boolean;
+  /** Pointed at from walk mode (under the crosshair). */
+  noticed?: boolean;
   showPills: boolean;
   onSelect: (agent: RepoAgent) => void;
 }) {
@@ -100,6 +106,10 @@ export function RiggedAvatar({
   const rightForeRef = useRef<THREE.Group | null>(null);
   const leftLegRef = useRef<THREE.Group | null>(null);
   const rightLegRef = useRef<THREE.Group | null>(null);
+  const mouthRef = useRef<THREE.Mesh | null>(null);
+  const heldPos = useRef<THREE.Vector3 | null>(null);
+  const talkSince = useRef<number | null>(null);
+  const noticeSince = useRef<number | null>(null);
   const leftLidRef = useRef<THREE.Mesh | null>(null);
   const rightLidRef = useRef<THREE.Mesh | null>(null);
 
@@ -129,22 +139,53 @@ export function RiggedAvatar({
     };
   }, [agent.appearance]);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, camera }, delta) => {
     const dt = Math.min(delta, 0.05);
-    const t = clock.elapsedTime + seedPhase;
-    const anim: AgentAnim = agent.anim;
+    const now = clock.elapsedTime;
+    const t = now + seedPhase;
+    const talking = selected;
+    const attentive = !talking && (noticed || hovered);
+    if (talking) talkSince.current ??= now;
+    else talkSince.current = null;
+    if (attentive) noticeSince.current ??= now;
+    else noticeSince.current = null;
+    // In a conversation nobody wanders off mid-sentence: they get up from whatever they were doing (a desk's monitor
+    // would hide their face) and stand to talk.
+    const anim: AgentAnim = talking ? 'idle' : agent.anim;
 
-    // Smooth spatial interpolation toward server-authoritative multi-floor coordinates (zero per-frame alloc)
-    const target = targetPosScratch.current.set(agent.location.x, agent.location.y, agent.location.z);
+    // Smooth spatial interpolation toward server-authoritative multi-floor coordinates (zero per-frame alloc);
+    // held where they were while their chat is open.
+    if (talking && !heldPos.current) {
+      const held = smoothPos.current.clone();
+      // Getting up from a desk: step out beside the chair on your side (and back a little if you're behind it), so
+      // neither the chair nor the desk is in the way, then turn to you.
+      if (agent.anim === 'sit_type') {
+        const yaw = agent.location.yaw;
+        const fx = Math.sin(yaw);
+        const fz = Math.cos(yaw);
+        const dx = camera.position.x - held.x;
+        const dz = camera.position.z - held.z;
+        const lateral = dx * fz - dz * fx;
+        const side = lateral >= 0 ? 1 : -1;
+        const behind = dx * fx + dz * fz < 0 ? 0.25 : 0;
+        held.x += fz * side * 0.78 - fx * behind;
+        held.z += -fx * side * 0.78 - fz * behind;
+      }
+      heldPos.current = held;
+    } else if (!talking) heldPos.current = null;
+    const target = heldPos.current
+      ? targetPosScratch.current.copy(heldPos.current)
+      : targetPosScratch.current.set(agent.location.x, agent.location.y, agent.location.z);
     const dist = smoothPos.current.distanceTo(target);
     const lerpSpeed = dist > 6 ? 12 : anim === 'slide_down' ? 11 : 6.5;
     smoothPos.current.lerp(target, Math.min(1, dt * lerpSpeed));
 
-    // Shortest-angle yaw interpolation
-    let diff = agent.location.yaw - smoothYaw.current;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    smoothYaw.current += diff * Math.min(1, dt * 8);
+    // Shortest-angle yaw interpolation; in a conversation, toward you (a desk chair swivels round).
+    const wantYaw = talking
+      ? yawToward(smoothPos.current.x, smoothPos.current.z, camera.position.x, camera.position.z)
+      : agent.location.yaw;
+    const diff = wrapAngle(wantYaw - smoothYaw.current);
+    smoothYaw.current += diff * Math.min(1, dt * (talking ? 4.5 : 8));
 
     if (rootRef.current) {
       rootRef.current.position.copy(smoothPos.current);
@@ -289,6 +330,91 @@ export function RiggedAvatar({
         break;
       }
     }
+
+    // ---------- face to face ----------
+    const scale = agent.appearance.heightScale;
+    const headY = smoothPos.current.y + (hips.position.y + 0.71) * scale;
+    const flat = Math.hypot(camera.position.x - smoothPos.current.x, camera.position.z - smoothPos.current.z);
+    const meetEyes = neckPitch(headY, flat, camera.position.y);
+    const busyHands = anim === 'slide_down' || anim === 'play_pool' || anim === 'play_ping_pong';
+
+    if (talking) {
+      const mine = talkLive.agentId === agent.id;
+      const call = mine ? talkLive.callState : 'idle';
+      const v = mine && call === 'speaking' ? talkLive.readViseme?.() : undefined;
+      const level = v ? Math.min(1, v.level * 1.6) : 0;
+      const since = now - (talkSince.current ?? now);
+      const hello = waveAmount(since - 0.35);
+
+      torso.rotation.set(0.02, 0, 0);
+      head.rotation.set(meetEyes, 0, 0);
+      lArm.rotation.set(-0.18, 0, 0.1);
+      rArm.rotation.set(-0.18, 0, -0.1);
+      lFore.rotation.set(-0.5, 0, 0);
+      rFore.rotation.set(-0.5, 0, 0);
+      hips.position.y = 0.88 + Math.sin(t * 1.8) * 0.006;
+
+      if (call === 'speaking') {
+        // Talking with their hands, more as the voice gets louder; small nods on the stresses.
+        const g = 0.35 + level * 0.65;
+        torso.rotation.y = Math.sin(t * 1.3) * 0.06;
+        head.rotation.x = meetEyes + Math.sin(t * 5.2) * 0.05 * g;
+        head.rotation.z = Math.sin(t * 1.1) * 0.05;
+        lArm.rotation.set(-0.45 - Math.sin(t * 2.9) * 0.22 * g, 0.15, 0.22 + Math.sin(t * 2.1) * 0.08 * g);
+        rArm.rotation.set(-0.5 - Math.cos(t * 2.4) * 0.26 * g, -0.15, -0.24 - Math.cos(t * 1.9) * 0.1 * g);
+        lFore.rotation.set(-0.95 - Math.sin(t * 3.6) * 0.25 * g, 0, 0.2);
+        rFore.rotation.set(-1.0 - Math.cos(t * 3.1) * 0.28 * g, 0, -0.2);
+      } else if (call === 'listening') {
+        // Hands loosely together, head tilted, a slow nod: "go on".
+        head.rotation.z = 0.12;
+        head.rotation.x = meetEyes + Math.max(0, Math.sin(t * 1.7)) * 0.09;
+        lArm.rotation.set(-0.32, 0.25, 0.12);
+        rArm.rotation.set(-0.32, -0.25, -0.12);
+        lFore.rotation.set(-1.15, 0, 0.55);
+        rFore.rotation.set(-1.15, 0, -0.55);
+      } else if (call === 'thinking') {
+        // Hand to the chin, eyes up and to the side.
+        head.rotation.set(meetEyes - 0.18, 0.18, -0.06);
+        rArm.rotation.set(-0.95, -0.35, -0.05);
+        rFore.rotation.set(-2.05, 0, 0.1);
+        lArm.rotation.set(-0.3, 0.3, 0.12);
+        lFore.rotation.set(-1.3, 0, 0.75);
+      } else {
+        // Waiting on you: relaxed, attentive, the odd nod.
+        head.rotation.x = meetEyes + Math.max(0, Math.sin(t * 0.8) - 0.85) * 0.5;
+        torso.rotation.y = Math.sin(t * 0.5) * 0.03;
+      }
+      if (hello > 0) {
+        // Hello: the right arm comes up and waves.
+        rArm.rotation.set(THREE.MathUtils.lerp(rArm.rotation.x, -2.55, hello), 0, THREE.MathUtils.lerp(rArm.rotation.z, -0.42, hello));
+        rFore.rotation.set(THREE.MathUtils.lerp(rFore.rotation.x, -0.35, hello), 0, Math.sin(t * 10) * 0.45 * hello);
+        head.rotation.z = 0.08 * hello;
+      }
+      if (mouthRef.current) {
+        const open = v ? Math.min(1, v.jawOpen * 1.8 + v.level * 0.6) : 0;
+        mouthRef.current.scale.y = THREE.MathUtils.lerp(mouthRef.current.scale.y, 0.25 + open * 1.5, Math.min(1, dt * 18));
+      }
+    } else {
+      if (attentive) {
+        // Pointed at: look round at you (keeping whatever they were doing) and wave once.
+        const turn = neckTurn(smoothYaw.current, smoothPos.current.x, smoothPos.current.z, camera.position.x, camera.position.z);
+        head.rotation.y = turn.head;
+        head.rotation.x = meetEyes * 0.8;
+        torso.rotation.y += turn.chest * 0.6;
+        const hi = busyHands ? 0 : waveAmount(now - (noticeSince.current ?? now) - 0.15, 1.6);
+        if (hi > 0) {
+          // The arm on the side you're on (the rig's +X arm is rightArmRef; outward is -Z for it, +Z for the other).
+          const side = turn.head >= 0 ? 1 : -1;
+          const arm = side > 0 ? rArm : lArm;
+          const fore = side > 0 ? rFore : lFore;
+          arm.rotation.set(THREE.MathUtils.lerp(arm.rotation.x, -2.5, hi), 0, THREE.MathUtils.lerp(arm.rotation.z, -0.42 * side, hi));
+          fore.rotation.set(THREE.MathUtils.lerp(fore.rotation.x, -0.35, hi), 0, Math.sin(t * 10) * 0.45 * hi);
+        }
+      }
+      if (mouthRef.current && mouthRef.current.scale.y !== 0.25) {
+        mouthRef.current.scale.y = THREE.MathUtils.lerp(mouthRef.current.scale.y, 0.25, Math.min(1, dt * 12));
+      }
+    }
   });
 
   const shoulderW = agent.appearance.gender === 'feminine' ? 0.19 : 0.22;
@@ -362,6 +488,11 @@ export function RiggedAvatar({
             </mesh>
             <mesh position={[0, 0.09, 0]} material={mats.skin} castShadow>
               <sphereGeometry args={[0.122, 18, 16]} />
+            </mesh>
+            {/* Mouth: opens with the voice in a conversation */}
+            <mesh ref={mouthRef} position={[0, 0.042, 0.113]} scale={[1.5, 0.25, 0.45]}>
+              <sphereGeometry args={[0.02, 10, 8]} />
+              <meshStandardMaterial color="#4a2222" roughness={0.6} />
             </mesh>
             {/* Subtle eyes */}
             <mesh ref={leftLidRef} position={[-0.042, 0.1, 0.108]} material={mats.eye}>
