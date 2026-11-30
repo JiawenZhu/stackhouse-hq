@@ -78,6 +78,7 @@ export function StackHouseApp() {
   const collisionRoot = useRef<THREE.Group | null>(null);
   const walking = cameraMode === 'visitor';
   const walkLevel = useWalkHud((s) => s.level);
+  const pointedAt = useWalkHud((s) => (s.prompt?.kind === 'talk' ? s.prompt.agentId : null));
 
   useEffect(() => {
     setPaletteAnisotropy(spec.anisotropy);
@@ -140,6 +141,7 @@ export function StackHouseApp() {
               key={agent.id}
               agent={agent}
               selected={agent.id === selectedAgentId}
+              noticed={walking && agent.id === pointedAt}
               // Walking, only the name tags on your own floor: the rest would show through the slabs.
               showPills={showPills && (!walking || agent.location.floorIndex === walkLevel)}
               onSelect={(clicked) => selectAgent(clicked.id)}

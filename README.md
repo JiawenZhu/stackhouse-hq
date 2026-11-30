@@ -195,6 +195,16 @@ three slow seconds and tries one step up after a long smooth spell, giving up on
 | **PgUp / PgDn** (or **]** / **[**) | take the elevator up or down a floor; clicking a floor in the directory rides there |
 | Gamepad | left stick walks, right stick looks, A jumps, X talks / uses |
 
+**Talking to someone, face to face** (any floor, Walk or Orbit,
+[`avatars/conversation.ts`](./client/src/hq/avatars/conversation.ts)): point at a person (the crosshair in Walk mode,
+the mouse in Orbit) and they look round at you and wave. Open the chat (E, a click, or their name) and they get up from
+whatever they were doing (stepping out beside their chair at a desk), turn to face you and stay put while you talk:
+they wave hello, gesture and move their mouth with the voice while speaking, nod while listening, and put a hand to
+their chin while thinking. In Walk mode your view turns to them; the floor directory folds into a small tab while the
+chat is open. They open by saying who they are, what they can do for you (walk you through the code, say what's
+shipped and what's open, take notes, hand the work to a coding agent) and which open issue they'd take next; **What
+can you do?** asks again.
+
 You collide with desks, walls, railings and people; walk up the curved stairs between floors (the slabs are open over
 each flight, with glass guards around the stairwell), ride the glass elevator (its cab rides with you), or take the
 spiral slide from The Studio down to The Commons. The camera moves like a person: head bob, a dip when you land, a

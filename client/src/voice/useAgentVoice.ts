@@ -201,13 +201,15 @@ export function useAgentVoice(
 
     const fixedHeadline = current.repo.recentCommits[0]?.message;
     const firstIssue = current.repo.openIssues[0];
+    // Who they are and what they can do for you first, then the work: what changed, what's open, what they'd take next.
     const opening = [
-      `Hi, I'm ${current.displayName}. I look after ${current.repo.name}.`,
+      `Hi, I'm ${current.displayName}, ${current.roleTitle ? `${current.roleTitle} on` : 'I look after'} ${current.repo.name}.`,
+      `I can walk you through the code, tell you what's shipped and what's still open, take notes on what you want, and hand the work to ${RUNTIME_LABEL[current.runtime]} to build.`,
       fixedHeadline ? `The latest change was: ${fixedHeadline}.` : '',
       firstIssue
-        ? `${current.repo.openIssues.length} issue${current.repo.openIssues.length === 1 ? ' is' : 's are'} still open, starting with number ${firstIssue.number}, ${firstIssue.title}.`
-        : 'Every tracked issue is fixed right now.',
-      `Tell me what you'd like changed. I'll write it down, and when you say go, I'll pass it to ${RUNTIME_LABEL[current.runtime]} and tell you what it did.`,
+        ? `${current.repo.openIssues.length} issue${current.repo.openIssues.length === 1 ? ' is' : 's are'} still open. I could take number ${firstIssue.number} next: ${firstIssue.title}.`
+        : 'Every tracked issue is fixed right now, so I could hunt for the next improvement.',
+      `What would you like to work on?`,
     ]
       .filter(Boolean)
       .join(' ');
